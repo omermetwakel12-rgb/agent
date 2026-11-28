@@ -54,13 +54,20 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - uses: android-actions/setup-android@v3
-
-      - name: Install Android SDK packages
+      # The preinstalled SDK on ubuntu-latest is enough: android-actions/setup-android
+      # asks sdkmanager for the "tools" package, which Google removed from the
+      # repository, so the action exits 1 before any of our steps run.
+      - name: Set up the Android SDK
         run: |
-          sdkmanager --install "platform-tools" "platforms;android-37" "build-tools;37.0.0" \
-            || sdkmanager --install "platform-tools" "platforms;android-37.0" "build-tools;37.0.0"
-          yes | sdkmanager --licenses > /dev/null || true
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          SM=$(command -v sdkmanager || find "$SDK/cmdline-tools" -name sdkmanager -type f | head -1)
+          echo "using $SM"
+          echo "$(dirname "$SM")" >> "$GITHUB_PATH"
+          yes | "$SM" --licenses > /dev/null || true
+          "$SM" --install "platform-tools" "platforms;android-37.0" "build-tools;37.0.0" \
+            || "$SM" --install "platform-tools" "platforms;android-37" "build-tools;37.0.0"
 
       - uses: gradle/actions/setup-gradle@v4
 
@@ -109,6 +116,21 @@ jobs:
               "private key": re.compile(r"-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----"),
           }
           allowed = {"docs/jarvis/security.md", ".github/workflows/main.yml"}
+
+          # A PEM header is only a key if a real base64 body follows it. Code that
+          # assembles the header, or a UI string that shows it, has no body.
+          def has_key_body(text: str, end: int) -> bool:
+              window = text[end:end + 600]
+              return any(
+                  len(line.strip()) >= 60 and re.fullmatch(r"[A-Za-z0-9+/=]+", line.strip())
+                  for line in window.splitlines()[:4]
+              )
+
+          # Tokens that spell the alphabet or repeat one character are fixtures.
+          def is_placeholder(token: str) -> bool:
+              body = token.split("_", 1)[-1]
+              return body.startswith("abcdefghij") or len(set(body)) <= 2
+
           findings = []
           for path in files:
               if path in allowed or path.endswith((".wav", ".png", ".jar", ".onnx")):
@@ -119,6 +141,10 @@ jobs:
                   continue
               for name, pattern in patterns.items():
                   for match in pattern.finditer(text):
+                      if name == "private key" and not has_key_body(text, match.end()):
+                          continue
+                      if name != "private key" and is_placeholder(match.group()):
+                          continue
                       line = text.count("\n", 0, match.start()) + 1
                       findings.append(f"{path}:{line}: possible {name}")
           if findings:
