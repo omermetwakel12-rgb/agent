@@ -6,3 +6,20 @@ local.properties
 app/src/main/jniLibs/
 app/src/main/assets/runtime/node_modules.zip
 app/src/main/assets/runtime/cacert.pem
+
+# JARVIS backend
+backend/.venv/
+backend/**/__pycache__/
+backend/.pytest_cache/
+backend/bench-out/
+backend/.jarvis-demo/
+*.pyc
+__pycache__/
+
+# Local voice models and generated audio
+*.onnx
+*.onnx.json
+.toolchain/
+
+# Python packaging
+*.egg-info/

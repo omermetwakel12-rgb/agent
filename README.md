@@ -47,6 +47,37 @@ You need Android 10 or newer on an arm64 phone, which is every phone sold in the
 
 **It waits for your yes.** Anything that spends money or sends something in your name stops at an approve button.
 
+## JARVIS: voice, emotion and one tool ecosystem
+
+This repository also carries the JARVIS layer: a Python core plus Kotlin classes
+that give the app a multilingual, emotionally aware voice and a real operational
+state.
+
+- **Three first-class voice profiles**: Arabic (MSA, plus dialects only where the
+  model genuinely supports them), British English and American English.
+- **16 emotions, 10 delivery styles, 16 vocal behaviours**, decided from the
+  conversation and vetoed by the operational state: no jokes in an error, no
+  cheerful "all done" when the task failed.
+- **15 operational states** with entry/exit conditions, spoken policy, orb
+  behaviour and an SSE stream the phone can resume after a restart.
+- **One tool registry** for OpenHands-style tools, CLI-Anything, API-Anything,
+  MCP servers and user APIs, behind cost, permission and sandbox policy.
+
+Honest status: Piper is installed and verified in Arabic, British and American
+English (real WAVs in `docs/jarvis/samples/`). Piper has no emotion conditioning,
+and the router says so on every emotional request instead of pretending. The
+expressive engines are declared, not yet scored. Read
+[the benchmark](docs/jarvis/benchmark.md),
+[the limitations](docs/jarvis/limitations.md) and
+[the architecture](docs/jarvis/architecture.md) before believing anything else.
+
+```bash
+pip install -e "backend[dev,voice]"
+jarvis bench --out bench-out      # synthesise and measure what is installed
+jarvis demo --speak               # the Arabic end-to-end run, with audio
+jarvis serve                      # HTTP + SSE for the phone
+```
+
 ## What it is not
 
 - Not a product. No account, no subscription, nobody to pay.

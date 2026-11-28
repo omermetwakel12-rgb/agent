@@ -1,0 +1,240 @@
+"""Command line entry points: inspect, plan, speak, benchmark, demo, serve."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
+
+from . import __version__
+from .emotions.context import ConversationContext
+from .emotions.engine import EmotionalExpressionEngine
+from .emotions.model import EmotionState
+from .emotions.taxonomy import Emotion
+from .memory.store import MemoryStore
+from .state.machine import STATES, OperationalState, StateMachine, StateStore
+from .state.updates import SpokenStatusPolicy
+from .tools.builtin import register_builtins
+from .tools.registry import UnifiedToolRegistry
+from .voice.bench import run as run_bench
+from .voice.engines.catalog import describe_all
+from .voice.languages import PROFILES, detect_language
+from .voice.router import NoEngineAvailable, VoiceRouter
+
+
+def _print(obj) -> None:
+    print(json.dumps(obj, indent=2, ensure_ascii=False))
+
+
+def cmd_engines(_args) -> int:
+    for engine in describe_all():
+        print(
+            f"{engine['name']:<14} cost={engine['cost']:<10} license={engine['license'][:28]:<28} "
+            f"emotion={engine['emotion_control']:<14} langs={','.join(engine['languages'])[:60]} verified={engine['verified']}"
+        )
+    return 0
+
+
+def cmd_states(_args) -> int:
+    for state, definition in STATES.items():
+        print(f"{state.value:<18} spoken={definition.spoken_policy.value:<9} tone={definition.tone.value:<12} orb={definition.orb.motion}")
+    return 0
+
+
+def cmd_plan(args) -> int:
+    language = args.language or detect_language(args.text)
+    context = ConversationContext.from_text(args.text, language=language)
+    engine = EmotionalExpressionEngine()
+    decision = engine.decide(context, operational_state=args.operational_state)
+    router = VoiceRouter()
+    try:
+        instruction = router.route(
+            args.text,
+            decision.state,
+            language=language,
+            accent=args.accent,
+            dialect=args.dialect,
+            require_available=args.require_engine,
+        )
+    except NoEngineAvailable as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    _print({"decision": decision.state.to_dict(), "instruction": instruction.to_dict()})
+    return 0
+
+
+def cmd_speak(args) -> int:
+    language = args.language or detect_language(args.text)
+    router = VoiceRouter()
+    state = EmotionState(emotion=Emotion(args.emotion), intensity=args.intensity, language=language)
+    try:
+        instruction = router.route(args.text, state, language=language, accent=args.accent, dialect=args.dialect)
+    except NoEngineAvailable as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    engine = router.engines[instruction.engine]
+    result = engine.synthesize(instruction, out / f"{instruction.engine}-{language}.wav")
+    _print(
+        {
+            "engine": result.engine,
+            "ok": result.ok,
+            "path": str(result.path) if result.path else None,
+            "duration_s": round(result.duration_s, 2),
+            "latency_s": round(result.latency_s, 2),
+            "applied": result.applied,
+            "limitations": result.limitations,
+            "error": result.error,
+        }
+    )
+    return 0 if result.ok else 1
+
+
+def cmd_bench(args) -> int:
+    report = run_bench(Path(args.out), languages=tuple(args.languages))
+    print((Path(args.out) / "report.md").read_text(encoding="utf-8"))
+    _print({"summary": report["summary"], "skipped": report["skipped"]})
+    return 0
+
+
+def cmd_tools(args) -> int:
+    registry = UnifiedToolRegistry()
+    memory = MemoryStore(":memory:")
+    register_builtins(registry, memory)
+    if args.query:
+        _print(registry.search(args.query, limit=args.limit))
+    else:
+        _print({"stats": registry.stats(), "index": registry.index()})
+    return 0
+
+
+def cmd_demo(args) -> int:
+    """Walk the reference Arabic request through the real pipeline."""
+    request = args.text
+    data_dir = Path(args.data_dir)
+    data_dir.mkdir(parents=True, exist_ok=True)
+    machine = StateMachine(StateStore(data_dir / "state.db"))
+    memory = MemoryStore(data_dir / "memory.db")
+    registry = UnifiedToolRegistry()
+    register_builtins(registry, memory)
+    emotions = EmotionalExpressionEngine()
+    spoken = SpokenStatusPolicy(min_gap_s=0.0, max_per_minute=100)
+    router = VoiceRouter()
+
+    memory.remember("The user prefers concise answers and Arabic by default.", kind="preference", tags=("user", "language"))
+    memory.remember("The user is building a JARVIS-style assistant on Android.", kind="fact", tags=("project", "jarvis"))
+
+    language = detect_language(request)
+    transcript: list[dict] = []
+    machine.subscribe(lambda ev: transcript.append(ev.to_dict()))
+
+    def step(state: OperationalState, payload: dict, reason: str) -> None:
+        ev = machine.transition(state, reason=reason, payload=payload)
+        update = spoken.on_event(ev, language=language)
+        print(f"[{state.value:<16}] {reason}")
+        if update and update.should_speak:
+            print(f"   speaks({update.language}): {update.text}")
+
+    step(OperationalState.WAKE_DETECTED, {}, "wake phrase matched")
+    step(OperationalState.LISTENING, {}, "capture started")
+    step(OperationalState.UNDERSTANDING, {"transcript": request}, "speech ended")
+    recalled = memory.recall("jarvis android project user language preferences", limit=3)
+    print(f"   memory: {len(recalled)} relevant items recalled")
+    step(OperationalState.THINKING, {}, "intent resolved")
+    step(OperationalState.PLANNING, {"steps": "البحث، المقارنة، إنشاء المشروع، الخطة التسويقية"}, "complex request recognised")
+    step(OperationalState.RESEARCHING, {"source_count": 6}, "research tool invoked")
+    found = registry.search("open source ai tools compare research", limit=3)
+    print(f"   tools: {[t['key'] for t in found]}")
+    step(OperationalState.EXECUTING, {"step": "إنشاء ملفات المشروع"}, "tool call started")
+    step(OperationalState.VERIFYING, {}, "tool call finished")
+    if args.fail:
+        step(OperationalState.ERROR, {"error": "the scaffold step failed"}, "verification failed")
+        step(OperationalState.RECOVERING, {}, "error handled")
+        step(OperationalState.COMPLETED, {"verdict": "failed", "error": "scaffold step failed"}, "turn ended")
+    else:
+        step(OperationalState.COMPLETED, {"result": "أنشأت المشروع، وقارنت الأدوات، وكتبت الخطة التسويقية."}, "verification passed")
+
+    context = ConversationContext.from_text("شكراً، هذا ممتاز", language="ar", turn_index=1)
+    decision = emotions.decide(context, operational_state=machine.state.value)
+    answer = "تم كل شيء. أنشأت لك المشروع، وقارنت الأدوات، وكتبت الخطة التسويقية."
+    instruction = router.route(answer, decision.state, language="ar", require_available=False)
+    print(f"   final emotion: {decision.state.emotion.value} ({decision.state.intensity})")
+    print(f"   voice engine: {instruction.engine}, limitations: {instruction.limitations}")
+    if args.speak:
+        engine = router.engines[instruction.engine]
+        result = engine.synthesize(instruction, data_dir / "demo-ar.wav")
+        print(f"   audio: ok={result.ok} path={result.path} duration={result.duration_s:.2f}s")
+    _print({"events": len(transcript), "memory_items": memory.count(), "final_state": machine.state.value})
+    return 0
+
+
+def cmd_serve(args) -> int:
+    try:
+        import uvicorn
+    except ImportError:
+        print("uvicorn is required: pip install 'jarvis-core[server]'", file=sys.stderr)
+        return 2
+    from .api.server import create_app
+
+    uvicorn.run(create_app(data_dir=args.data_dir), host=args.host, port=args.port)
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="jarvis", description=f"JARVIS core {__version__}")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    sub.add_parser("engines", help="capability matrix of voice engines").set_defaults(func=cmd_engines)
+    sub.add_parser("states", help="operational states and their policies").set_defaults(func=cmd_states)
+
+    plan = sub.add_parser("plan", help="emotion decision + voice instruction for a text")
+    plan.add_argument("text")
+    plan.add_argument("--language")
+    plan.add_argument("--accent")
+    plan.add_argument("--dialect")
+    plan.add_argument("--operational-state", dest="operational_state")
+    plan.add_argument("--require-engine", action="store_true")
+    plan.set_defaults(func=cmd_plan)
+
+    speak = sub.add_parser("speak", help="synthesise with the best installed engine")
+    speak.add_argument("text")
+    speak.add_argument("--language")
+    speak.add_argument("--accent")
+    speak.add_argument("--dialect")
+    speak.add_argument("--emotion", default="warm")
+    speak.add_argument("--intensity", type=float, default=0.5)
+    speak.add_argument("--out", default="out")
+    speak.set_defaults(func=cmd_speak)
+
+    bench = sub.add_parser("bench", help="measure installed engines")
+    bench.add_argument("--out", default="bench-out")
+    bench.add_argument("--languages", nargs="*", default=["ar", "en-GB", "en-US"])
+    bench.set_defaults(func=cmd_bench)
+
+    tools = sub.add_parser("tools", help="unified tool registry")
+    tools.add_argument("--query")
+    tools.add_argument("--limit", type=int, default=8)
+    tools.set_defaults(func=cmd_tools)
+
+    demo = sub.add_parser("demo", help="reference Arabic end-to-end run")
+    demo.add_argument("--text", default="Hey Jarvis, ابحث عن أفضل أدوات الذكاء الاصطناعي المفتوحة، وقارنها، ثم أنشئ لي مشروعاً أولياً بواجهة احترافية، واكتب خطة تسويقية له.")
+    demo.add_argument("--data-dir", default=".jarvis-demo")
+    demo.add_argument("--fail", action="store_true", help="exercise the failure path")
+    demo.add_argument("--speak", action="store_true")
+    demo.set_defaults(func=cmd_demo)
+
+    serve = sub.add_parser("serve", help="run the HTTP/SSE server")
+    serve.add_argument("--host", default=os.environ.get("JARVIS_HOST", "127.0.0.1"))
+    serve.add_argument("--port", type=int, default=int(os.environ.get("JARVIS_PORT", "8765")))
+    serve.add_argument("--data-dir", default=".jarvis")
+    serve.set_defaults(func=cmd_serve)
+
+    args = parser.parse_args(argv)
+    return args.func(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
