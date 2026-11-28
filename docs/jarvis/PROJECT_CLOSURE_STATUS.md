@@ -21,7 +21,7 @@ can be reproduced with the commands in the repository.
 |---|---|
 | Backend tests | 101 passed |
 | Android unit tests | 522 run, 4 failed, 4 skipped (see below) |
-| Android APK | `app-debug.apk` built from this tree (102.7 MB, debug, all ABIs) |
+| Android APK | `app/build/outputs/apk/debug/app-debug.apk`, 102.7 MB, sha256 `3490b6e2a60b29439e96d66a366be031759c8e0d34c16a16c2dbb97756a19b09`; 18 dex files, JARVIS classes present in `classes3.dex` |
 | Arabic speech synthesis | Piper `ar_JO-kareem-medium` and Chatterbox, 3 sentences each, transcribed back by Whisper small |
 | British English synthesis | Piper `en_GB-alan-medium` and Chatterbox, transcribed back |
 | American English synthesis | Piper `en_US-lessac-medium` and Chatterbox |
@@ -54,3 +54,19 @@ issues to investigate rather than regressions of the voice work.
 - Device-level tests: no phone or emulator in this environment.
 
 See [limitations](limitations.md) and [benchmark](benchmark.md).
+
+## Delivery state
+
+The work is committed locally on branch `jarvis-emotional-voice`
+(`32537a6`, on top of `bf7bfc6`).
+
+The push did not happen. The sandbox credential is read-only for this
+repository: `git push` returns `403`, and the token reports no OAuth scopes
+(`x-oauth-scopes:` is empty), so the Git Data API also refuses
+(`Resource not accessible by integration`). To publish from a machine with
+write access:
+
+```bash
+git push -u origin jarvis-emotional-voice
+gh pr create --fill --base main --head jarvis-emotional-voice
+```
