@@ -8,9 +8,11 @@ import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class CameraPhotoTest {
     @Test fun `a big landscape photo is cut to a 1600 long edge`() = assertEquals(1600 to 1200, CameraPhoto.scaledSize(4000, 3000))
     @Test fun `a big portrait photo is cut to a 1600 long edge`() = assertEquals(1200 to 1600, CameraPhoto.scaledSize(3000, 4000))

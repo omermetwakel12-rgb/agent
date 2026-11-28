@@ -291,7 +291,7 @@ private fun FactTiles(rows: List<Map<*, *>>, firstFacts: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         lines.forEachIndexed { li, line ->
             val big = moneyFirst && li == 0
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 line.forEach { r -> val label = r["left"]?.toString().orEmpty(); val value = fmt(r["right"])
                     Surface(shape = RoundedCornerShape(20.dp), color = cs.surfaceContainerHighest, modifier = Modifier.weight(1f).fillMaxHeight()) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
