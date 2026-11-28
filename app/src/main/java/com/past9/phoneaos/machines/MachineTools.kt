@@ -126,7 +126,10 @@ class MachineJobStartTool(private val svc: MachineService) : Tool {
             dir(input.optString("cwd").takeIf { it.isNotBlank() })?.let { appendLine("cd $it || exit 1") }
             appendLine(cmd); appendLine("AGENT_JOB_EOF")
             appendLine("S=; command -v setsid >/dev/null 2>&1 && S=setsid")
-            appendLine("\$S nohup bash -c 'bash -l \"\$0\"; echo \"[exit \$?]\"' \"\$J/$label.sh\" > \"\$J/$label.log\" 2>&1 < /dev/null &")
+            appendLine("rm -f \"\$J/$label.rc\"")
+            // The exit code is recorded in a file: kill -0 on the pid cannot tell a finished job from a
+            // recycled pid, which reports RUNNING forever on a busy machine.
+            appendLine("\$S nohup bash -c 'bash -l \"\$0\"; rc=\$?; echo \"[exit \$rc]\"; echo \"\$rc\" > \"\$1\"' \"\$J/$label.sh\" \"\$J/$label.rc\" > \"\$J/$label.log\" 2>&1 < /dev/null &")
             appendLine("echo \$! > \"\$J/$label.pid\"; echo \"started pid \$(cat \"\$J/$label.pid\")\"")
         }
         val r = svc.with(m.id) { _, s -> Ssh.run(s, "bash -s", 30, stdin = script) }
@@ -143,7 +146,7 @@ class MachineJobStatusTool(private val svc: MachineService) : Tool {
         val label = input.optString("label").lowercase().replace(Regex("[^a-z0-9._-]+"), "-").trim('-')
         val n = input.optInt("lines", 40).coerceIn(5, 400)
         val script = "J=\"\$HOME/.agent-jobs/$label\"; [ -f \"\$J.pid\" ] || { echo NO_SUCH_JOB; ls \"\$HOME/.agent-jobs\" 2>/dev/null | sed -n 's/\\.pid\$//p'; exit 0; }\n" +
-            "if kill -0 \$(cat \"\$J.pid\") 2>/dev/null; then echo RUNNING; else echo FINISHED; fi\ntail -n $n \"\$J.log\"\n"
+            "if [ -f \"\$J.rc\" ]; then echo \"FINISHED (exit \$(cat \"\$J.rc\"))\"; elif kill -0 \$(cat \"\$J.pid\") 2>/dev/null; then echo RUNNING; else echo FINISHED; fi\ntail -n $n \"\$J.log\"\n"
         val r = svc.with(input.optString("machine")) { _, s -> Ssh.run(s, "bash -s", 30, stdin = script) }
         return r.output.ifBlank { "(no output)" }
     }
