@@ -1,0 +1,102 @@
+[
+ {
+  "slug": "ar-warm",
+  "ok": true,
+  "engine": "chatterbox",
+  "duration_s": 6.44,
+  "latency_s": 72.512,
+  "sample_rate": 24000,
+  "applied": [
+   "exaggeration=0.525",
+   "cfg_weight=0.500",
+   "temperature=0.720",
+   "language_id=ar"
+  ],
+  "limitations": [
+   "chatterbox accent comes from reference audio; without one, en-GB and en-US share a base voice",
+   "chatterbox exposes no speed or pitch controls; those fields were ignored",
+   "CPU generation is far slower than real time (see docs/jarvis/benchmark.md)"
+  ],
+  "error": "",
+  "wall_s": 72.5,
+  "text": "مساء الخير يا سيدي. الأنظمة جاهزة، وأنا أتطلع إلى العمل معك اليوم.",
+  "language": "ar",
+  "emotion": "warm",
+  "intensity": 0.6
+ },
+ {
+  "slug": "en-GB-warm",
+  "ok": true,
+  "engine": "chatterbox",
+  "duration_s": 3.48,
+  "latency_s": 35.22,
+  "sample_rate": 24000,
+  "applied": [
+   "exaggeration=0.525",
+   "cfg_weight=0.500",
+   "temperature=0.720",
+   "language_id=en"
+  ],
+  "limitations": [
+   "chatterbox accent comes from reference audio; without one, en-GB and en-US share a base voice",
+   "chatterbox exposes no speed or pitch controls; those fields were ignored",
+   "CPU generation is far slower than real time (see docs/jarvis/benchmark.md)"
+  ],
+  "error": "",
+  "wall_s": 35.2,
+  "text": "Good evening, sir. Every system is ready, and I have been looking forward to working with you.",
+  "language": "en-GB",
+  "emotion": "warm",
+  "intensity": 0.6
+ },
+ {
+  "slug": "en-GB-excited",
+  "ok": true,
+  "engine": "chatterbox",
+  "duration_s": 8.6,
+  "latency_s": 76.084,
+  "sample_rate": 24000,
+  "applied": [
+   "exaggeration=1.020",
+   "cfg_weight=0.500",
+   "temperature=0.780",
+   "language_id=en"
+  ],
+  "limitations": [
+   "chatterbox accent comes from reference audio; without one, en-GB and en-US share a base voice",
+   "chatterbox exposes no speed or pitch controls; those fields were ignored",
+   "CPU generation is far slower than real time (see docs/jarvis/benchmark.md)"
+  ],
+  "error": "",
+  "wall_s": 76.1,
+  "text": "That is wonderful news. I am genuinely delighted for you.",
+  "language": "en-GB",
+  "emotion": "excited",
+  "intensity": 0.9
+ },
+ {
+  "slug": "ar-reassuring",
+  "ok": true,
+  "engine": "chatterbox",
+  "duration_s": 3.12,
+  "latency_s": 32.72,
+  "sample_rate": 24000,
+  "applied": [
+   "exaggeration=0.495",
+   "cfg_weight=0.500",
+   "temperature=0.740",
+   "language_id=ar"
+  ],
+  "limitations": [
+   "chatterbox accent comes from reference audio; without one, en-GB and en-US share a base voice",
+   "chatterbox exposes no speed or pitch controls; those fields were ignored",
+   "CPU generation is far slower than real time (see docs/jarvis/benchmark.md)"
+  ],
+  "error": "",
+  "wall_s": 32.7,
+  "text": "لا بأس، سأبقى معك حتى ننتهي من هذا الأمر.",
+  "language": "ar",
+  "emotion": "reassuring",
+  "intensity": 0.7
+ }
+]

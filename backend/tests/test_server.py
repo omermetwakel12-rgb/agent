@@ -75,7 +75,10 @@ def test_engines_endpoint_exposes_honest_capabilities(client):
     engines = client.get("/voice/engines").json()
     by_name = {e["name"]: e for e in engines}
     assert by_name["piper"]["verified"] is True
-    assert by_name["chatterbox"]["verified"] is False
+    # Verified means audio was actually produced here, not that it is perfect.
+    assert by_name["chatterbox"]["verified"] is True
+    assert "benchmark" in by_name["chatterbox"]["verified_note"]
+    assert by_name["coqui"]["verified"] is False
     assert by_name["piper"]["emotion_control"] == "none"
     assert by_name["chatterbox"]["emotion_control"] == "exaggeration"
     assert by_name["coqui"]["commercial_use"] is False

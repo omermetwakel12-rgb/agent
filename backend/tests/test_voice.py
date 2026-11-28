@@ -65,7 +65,9 @@ def test_piper_declares_no_emotion_control_honestly():
 
 
 def test_router_records_limitations_instead_of_pretending():
-    router = VoiceRouter()
+    # A router pinned to Piper, so the honesty of a control-free engine is what
+    # is under test rather than which engine the default order happens to pick.
+    router = VoiceRouter({"piper": PiperEngine()})
     emotion = EmotionState(
         emotion=Emotion.PLAYFUL,
         intensity=0.9,

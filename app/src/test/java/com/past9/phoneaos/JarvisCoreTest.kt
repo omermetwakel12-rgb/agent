@@ -3,8 +3,10 @@ package com.past9.phoneaos
 import com.past9.phoneaos.jarvis.DeliveryStyle
 import com.past9.phoneaos.jarvis.Emotion
 import com.past9.phoneaos.jarvis.JarvisEvent
+import com.past9.phoneaos.jarvis.LanguageHints
 import com.past9.phoneaos.jarvis.LocalVoicePlan
 import com.past9.phoneaos.jarvis.OperationalState
+import com.past9.phoneaos.jarvis.RecognitionPreference
 import com.past9.phoneaos.jarvis.SseFrameParser
 import com.past9.phoneaos.jarvis.VoiceInstruction
 import com.past9.phoneaos.jarvis.VoiceProfiles
@@ -142,5 +144,33 @@ class JarvisCoreTest {
     fun `laughter is only claimed when the plan carries it`() {
         val calm = LocalVoicePlan.build("تمام.", Emotion.CALM, 0.4f, DeliveryStyle.CALM_REASSURING, VoiceProfiles.forKey("en-US"))
         assertFalse(calm.hasLaughter)
+    }
+
+    @Test
+    fun `recognition hints follow the chosen preference`() {
+        assertEquals(listOf("ar"), LanguageHints.hints(RecognitionPreference.ARABIC))
+        assertEquals(listOf("en-GB"), LanguageHints.hints(RecognitionPreference.ENGLISH_GB))
+        assertEquals(listOf("ar", "en"), LanguageHints.hints(RecognitionPreference.ARABIC_AND_ENGLISH))
+    }
+
+    @Test
+    fun `transcript language is detected from the script`() {
+        assertEquals("ar", LanguageHints.detect("مرحباً جارفيس، هل يمكنك مساعدتي؟"))
+        assertEquals("en", LanguageHints.detect("Hey Jarvis, can you help me?"))
+        assertEquals("", LanguageHints.detect("12345 ?!"))
+    }
+
+    @Test
+    fun `arabic mixed with english is reported as code switching`() {
+        assertTrue(LanguageHints.isCodeSwitched("افتح الـ browser وابحث عن أفضل أدوات AI"))
+        assertFalse(LanguageHints.isCodeSwitched("مرحباً جارفيس، كيف حالك اليوم؟"))
+        assertFalse(LanguageHints.isCodeSwitched("Hey Jarvis, how are you today?"))
+    }
+
+    @Test
+    fun `reply locale keeps the chosen accent and switches to arabic for arabic speech`() {
+        assertEquals("en-GB", LanguageHints.replyLocale("Good evening, sir.", RecognitionPreference.ENGLISH_GB))
+        assertEquals("en-US", LanguageHints.replyLocale("Good evening, sir.", RecognitionPreference.ENGLISH_US))
+        assertEquals("ar", LanguageHints.replyLocale("مساء الخير يا سيدي.", RecognitionPreference.ENGLISH_GB))
     }
 }

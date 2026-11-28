@@ -8,6 +8,7 @@ limitations instead of being silently ignored.
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass, field
 
 from ..emotions.model import EmotionState
@@ -62,6 +63,13 @@ class VoiceRouter:
         profile = profile_for(profile_key)
         preferred = PREFERENCES.get(profile.key, PREFERENCES["en-US"])
         order = (*preferred, *[n for n in self.engines if n not in preferred])
+        pinned = os.environ.get("JARVIS_VOICE_ENGINE", "").strip()
+        if pinned:
+            # An explicit pin is a promise: never fall back to another engine
+            # silently, because the user chose this one for a reason.
+            if pinned not in self.engines:
+                raise NoEngineAvailable(f"JARVIS_VOICE_ENGINE={pinned} is not in the catalogue: {sorted(self.engines)}")
+            order = (pinned,)
         rejected: list[str] = []
         candidates: list[tuple[bool, bool, bool, str, TTSEngine]] = []
         for name in order:

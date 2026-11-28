@@ -12,6 +12,8 @@ jarvis engines                       # voice engine capability matrix
 jarvis plan "تمام، سأبدأ الآن" --language ar --operational-state executing
 jarvis speak "مساء الخير يا سيدي." --language ar --out out
 jarvis bench                         # synthesise and measure installed engines
+jarvis bench --engines chatterbox     # measure one engine only
+jarvis providers --free-only          # model providers and free public APIs
 jarvis tools --query "research the web"
 jarvis demo --speak                  # the Arabic end-to-end run
 jarvis serve                         # HTTP + SSE on 127.0.0.1:8765
@@ -34,6 +36,8 @@ jarvis serve                         # HTTP + SSE on 127.0.0.1:8765
 | GET | `/tools/{provider}/{name}` | full descriptor |
 | GET | `/tools/analytics` | calls, failures, reliability |
 | POST/GET | `/memory` | remember / recall |
+| GET | `/providers` | model providers (cost, configured), free APIs, usage |
+| GET | `/providers/{name}` | one provider or API, with what it needs |
 
 ## Layout
 
@@ -42,10 +46,27 @@ jarvis/emotions   taxonomy, context signals, expression engine
 jarvis/voice      profiles, instruction contract, engines, router, benchmark
 jarvis/state      state machine, event log, spoken status policy
 jarvis/tools      registry, policy, sandbox, CLI-Anything, API-Anything, MCP
+jarvis/providers  model providers, free public APIs, usage tracking
 jarvis/memory     durable SQLite memory
 jarvis/api        FastAPI app
-tests             82 tests, no network, no mocks of the code under test
+tests             101 tests, no network, no mocks of the code under test
 ```
+
+## Chatterbox
+
+Chatterbox lives in its own virtualenv because it pins a different torch build:
+
+```bash
+python -m venv /path/to/tts-venv
+/path/to/tts-venv/bin/pip install chatterbox-tts==0.1.7 torch --index-url https://download.pytorch.org/whl/cpu
+export JARVIS_CHATTERBOX_PYTHON=/path/to/tts-venv/bin/python
+```
+
+The adapter starts that interpreter once, keeps it warm, talks a line-delimited
+JSON protocol with it, and ignores anything the model prints outside the
+protocol. Generation on 4 CPU cores takes about 50 seconds per sentence: use
+`JARVIS_VOICE_ENGINE=piper` when you need a fast reply, and Chatterbox when you
+need emphasis.
 
 ## Adding a voice engine
 

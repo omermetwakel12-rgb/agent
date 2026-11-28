@@ -18,6 +18,7 @@ from .state.machine import STATES, OperationalState, StateMachine, StateStore
 from .state.updates import SpokenStatusPolicy
 from .tools.builtin import register_builtins
 from .tools.registry import UnifiedToolRegistry
+from .providers.registry import ProviderRegistry
 from .voice.bench import run as run_bench
 from .voice.engines.catalog import describe_all
 from .voice.languages import PROFILES, detect_language
@@ -94,9 +95,34 @@ def cmd_speak(args) -> int:
 
 
 def cmd_bench(args) -> int:
-    report = run_bench(Path(args.out), languages=tuple(args.languages))
+    subset = None
+    if getattr(args, "engines", None):
+        from .voice.engines.catalog import ENGINES
+
+        unknown = [n for n in args.engines if n not in ENGINES]
+        if unknown:
+            raise SystemExit(f"unknown engines: {unknown}; known: {sorted(ENGINES)}")
+        subset = {n: ENGINES[n] for n in args.engines}
+    report = run_bench(Path(args.out), engines=subset, languages=tuple(args.languages))
     print((Path(args.out) / "report.md").read_text(encoding="utf-8"))
     _print({"summary": report["summary"], "skipped": report["skipped"]})
+    return 0
+
+
+def cmd_providers(args) -> int:
+    registry = ProviderRegistry()
+    if args.validate:
+        result = registry.validate(args.validate)
+        body = result.get("body")
+        _print({**{k: v for k, v in result.items() if k != "body"}, "body_preview": str(body)[:200] if body else ""})
+        return 0 if result.get("ok") else 1
+    report = registry.to_dict()
+    if args.query:
+        report["apis"] = {api.name: api.__dict__ for api in registry.search_apis(args.query)}
+    report["providers"] = {
+        name: info for name, info in report["providers"].items() if not args.free_only or info["cost"] != "paid"
+    }
+    _print(report)
     return 0
 
 
@@ -209,9 +235,16 @@ def main(argv: list[str] | None = None) -> int:
     speak.add_argument("--out", default="out")
     speak.set_defaults(func=cmd_speak)
 
+    providers = sub.add_parser("providers", help="model providers and free public APIs")
+    providers.add_argument("--query", default=None, help="filter free APIs")
+    providers.add_argument("--free-only", action="store_true", help="hide paid model providers")
+    providers.add_argument("--validate", default=None, metavar="API", help="call one free API to prove it works")
+    providers.set_defaults(func=cmd_providers)
+
     bench = sub.add_parser("bench", help="measure installed engines")
     bench.add_argument("--out", default="bench-out")
     bench.add_argument("--languages", nargs="*", default=["ar", "en-GB", "en-US"])
+    bench.add_argument("--engines", nargs="*", default=None, help="restrict to these engine names")
     bench.set_defaults(func=cmd_bench)
 
     tools = sub.add_parser("tools", help="unified tool registry")

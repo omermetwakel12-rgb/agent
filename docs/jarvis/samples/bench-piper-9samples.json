@@ -1,0 +1,203 @@
+{
+  "generated_at": "2026-11-28T06:07:07Z",
+  "languages": [
+    "ar",
+    "en-GB",
+    "en-US"
+  ],
+  "results": [
+    {
+      "engine": "piper",
+      "language": "ar",
+      "sentence_index": 0,
+      "ok": true,
+      "latency_s": 1.136,
+      "duration_s": 9.969,
+      "rtf": 0.114,
+      "sample_rate": 22050,
+      "error": "",
+      "limitations": [
+        "piper has no pitch control; pitch guidance ignored",
+        "piper has no emotional conditioning; delivery is neutral"
+      ],
+      "applied": [
+        "length_scale=1.042",
+        "sentence_silence=0.24"
+      ]
+    },
+    {
+      "engine": "piper",
+      "language": "ar",
+      "sentence_index": 1,
+      "ok": true,
+      "latency_s": 1.24,
+      "duration_s": 10.495,
+      "rtf": 0.118,
+      "sample_rate": 22050,
+      "error": "",
+      "limitations": [
+        "piper has no pitch control; pitch guidance ignored",
+        "piper has no emotional conditioning; delivery is neutral"
+      ],
+      "applied": [
+        "length_scale=1.042",
+        "sentence_silence=0.15"
+      ]
+    },
+    {
+      "engine": "piper",
+      "language": "ar",
+      "sentence_index": 2,
+      "ok": true,
+      "latency_s": 1.06,
+      "duration_s": 7.86,
+      "rtf": 0.135,
+      "sample_rate": 22050,
+      "error": "",
+      "limitations": [
+        "piper has no pitch control; pitch guidance ignored",
+        "piper has no emotional conditioning; delivery is neutral"
+      ],
+      "applied": [
+        "length_scale=1.042",
+        "sentence_silence=0.15"
+      ]
+    },
+    {
+      "engine": "piper",
+      "language": "en-GB",
+      "sentence_index": 0,
+      "ok": true,
+      "latency_s": 0.843,
+      "duration_s": 5.664,
+      "rtf": 0.149,
+      "sample_rate": 22050,
+      "error": "",
+      "limitations": [
+        "piper has no pitch control; pitch guidance ignored",
+        "piper has no emotional conditioning; delivery is neutral"
+      ],
+      "applied": [
+        "length_scale=1.042",
+        "sentence_silence=0.30"
+      ]
+    },
+    {
+      "engine": "piper",
+      "language": "en-GB",
+      "sentence_index": 1,
+      "ok": true,
+      "latency_s": 0.866,
+      "duration_s": 4.83,
+      "rtf": 0.179,
+      "sample_rate": 22050,
+      "error": "",
+      "limitations": [
+        "piper has no pitch control; pitch guidance ignored",
+        "piper has no emotional conditioning; delivery is neutral"
+      ],
+      "applied": [
+        "length_scale=1.042",
+        "sentence_silence=0.13"
+      ]
+    },
+    {
+      "engine": "piper",
+      "language": "en-GB",
+      "sentence_index": 2,
+      "ok": true,
+      "latency_s": 0.845,
+      "duration_s": 4.714,
+      "rtf": 0.179,
+      "sample_rate": 22050,
+      "error": "",
+      "limitations": [
+        "piper has no pitch control; pitch guidance ignored",
+        "piper has no emotional conditioning; delivery is neutral"
+      ],
+      "applied": [
+        "length_scale=1.042",
+        "sentence_silence=0.13"
+      ]
+    },
+    {
+      "engine": "piper",
+      "language": "en-US",
+      "sentence_index": 0,
+      "ok": true,
+      "latency_s": 0.841,
+      "duration_s": 4.307,
+      "rtf": 0.195,
+      "sample_rate": 22050,
+      "error": "",
+      "limitations": [
+        "piper has no pitch control; pitch guidance ignored",
+        "piper has no emotional conditioning; delivery is neutral"
+      ],
+      "applied": [
+        "length_scale=1.042",
+        "sentence_silence=0.12"
+      ]
+    },
+    {
+      "engine": "piper",
+      "language": "en-US",
+      "sentence_index": 1,
+      "ok": true,
+      "latency_s": 0.786,
+      "duration_s": 3.495,
+      "rtf": 0.225,
+      "sample_rate": 22050,
+      "error": "",
+      "limitations": [
+        "piper has no pitch control; pitch guidance ignored",
+        "piper has no emotional conditioning; delivery is neutral"
+      ],
+      "applied": [
+        "length_scale=1.042",
+        "sentence_silence=0.00"
+      ]
+    },
+    {
+      "engine": "piper",
+      "language": "en-US",
+      "sentence_index": 2,
+      "ok": true,
+      "latency_s": 0.801,
+      "duration_s": 3.704,
+      "rtf": 0.216,
+      "sample_rate": 22050,
+      "error": "",
+      "limitations": [
+        "piper has no pitch control; pitch guidance ignored",
+        "piper has no emotional conditioning; delivery is neutral"
+      ],
+      "applied": [
+        "length_scale=1.042",
+        "sentence_silence=0.12"
+      ]
+    }
+  ],
+  "summary": {
+    "piper": {
+      "samples": 9,
+      "ok": 9,
+      "languages": [
+        "ar",
+        "en-GB",
+        "en-US"
+      ],
+      "median_latency_s": 0.845,
+      "median_rtf": 0.179,
+      "limitations": [
+        "piper has no emotional conditioning; delivery is neutral",
+        "piper has no pitch control; pitch guidance ignored"
+      ]
+    }
+  },
+  "skipped": {},
+  "notes": [
+    "Latency and RTF are measured. Naturalness, emotion and pronunciation require human listening.",
+    "An engine absent from 'summary' was not installed; it was not evaluated."
+  ]
+}

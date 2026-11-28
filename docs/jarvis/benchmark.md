@@ -1,88 +1,146 @@
 # Voice benchmark
 
 Measured on this machine (Linux, 4 vCPU, 15 GB RAM, CPU only) with
-`jarvis bench`. Every number below comes from audio that was actually
-synthesised; nothing is copied from a model card.
+`jarvis bench`. Every number comes from audio that was actually synthesised here;
+nothing is copied from a model card or a leaderboard.
+
+Two engines are installed and measured. Four more are registered with their
+declared capabilities and are reported as skipped, because their checkpoints are
+not installed on this machine.
+
+## How to reproduce
 
 ```bash
 cd backend
 pip install piper-tts
 python -m piper.download_voices ar_JO-kareem-medium en_GB-alan-medium en_US-lessac-medium
-python -m jarvis.cli bench --out bench-out
+python -m jarvis.cli bench --engines piper --out bench-out
 ```
+
+Chatterbox needs its own virtualenv because it pins a different torch build:
+
+```bash
+python -m venv /path/to/tts-venv
+/path/to/tts-venv/bin/pip install chatterbox-tts==0.1.7 torch --index-url https://download.pytorch.org/whl/cpu
+JARVIS_CHATTERBOX_PYTHON=/path/to/tts-venv/bin/python \
+  python -m jarvis.cli bench --engines chatterbox --out bench-out-chatterbox
+```
+
+The nine sentences are the same for every engine: three Arabic, three British
+English, three American English, chosen to stress what TTS usually breaks
+(names, numbers, punctuation, a question, a long clause).
 
 ## Results
 
 | Engine | Samples | OK | Languages | Median latency | Median RTF |
 |---|---|---|---|---|---|
-| piper | 9 | 9 | ar, en-GB, en-US | 0.771 s | 0.16 |
+| piper | 9 | 9 | ar, en-GB, en-US | 0.845 s | 0.18 |
+| chatterbox | 9 | 9 | ar, en-GB, en-US | 48.706 s | 11.28 |
 
-Audio checks (duration, sample rate, RMS, share of voiced frames) confirm real
-speech rather than silence:
+RTF is synthesis time divided by audio length. Below 1 is faster than real time;
+chatterbox's 11.28 means about eleven seconds of CPU work per second of speech,
+so on this machine it is an offline engine, not a conversational one.
 
-| Sample | Duration | Rate | RMS | Voiced |
-|---|---|---|---|---|
-| ar, sentence 1 | 10.27 s | 22050 Hz | 4133 | 67% |
-| ar, sentence 2 | 10.89 s | 22050 Hz | 5257 | 74% |
-| ar, sentence 3 | 7.81 s | 22050 Hz | 4694 | 71% |
-| en-GB, sentence 1 | 5.58 s | 22050 Hz | 5134 | 67% |
-| en-GB, sentence 2 | 4.95 s | 22050 Hz | 4859 | 70% |
-| en-GB, sentence 3 | 4.68 s | 22050 Hz | 5007 | 74% |
-| en-US, sentence 1 | 4.16 s | 22050 Hz | 4626 | 72% |
-| en-US, sentence 2 | 3.42 s | 22050 Hz | 5437 | 70% |
-| en-US, sentence 3 | 3.69 s | 22050 Hz | 5571 | 65% |
+Per-sample audio checks confirm real speech, not silence:
 
-End-to-end demo (`jarvis demo --speak`): nine state transitions, four spoken
-Arabic status updates, one 9.78 s Arabic WAV, final state `completed`.
+| Engine | Sample | Duration | Rate | RMS | Voiced |
+|---|---|---|---|---|---|
+| piper | ar, sentence 1 | 10.27 s | 22050 Hz | 4133 | 67% |
+| piper | ar, sentence 2 | 10.89 s | 22050 Hz | 5257 | 74% |
+| piper | ar, sentence 3 | 7.81 s | 22050 Hz | 4694 | 71% |
+| piper | en-GB, sentence 1 | 5.58 s | 22050 Hz | 5134 | 67% |
+| piper | en-US, sentence 1 | 3.40 s | 22050 Hz | 5100 | 68% |
+| chatterbox | ar, sentence 1 | 6.00 s | 24000 Hz | 4164 | 81% |
+| chatterbox | ar, sentence 2 | 6.20 s | 24000 Hz | 4891 | 78% |
+| chatterbox | en-GB, sentence 1 | 3.64 s | 24000 Hz | 3863 | 69% |
 
-Listen for yourself:
+Full per-sample JSON: `docs/jarvis/samples/bench-chatterbox-9samples.json` and
+`bench-piper-9samples.json`.
 
-- `samples/arabic-sample.wav`
-- `samples/british-english-sample.wav`
-- `samples/american-english-sample.wav`
-- `samples/bench-report.json` (machine-readable)
+## What each engine can actually do
 
-## Not evaluated
+### Piper
 
-These engines are declared in the catalogue but were **not installed** here, so
-they are reported as skipped and receive no score:
+Verified working for Arabic, British and American English, fast enough for
+streaming.
 
-| Engine | Why skipped |
-|---|---|
-| chatterbox | needs torch plus a multilingual checkpoint |
-| voxcpm | needs torch plus model download |
-| sherpa-onnx | needs a model directory |
-| openvoice | needs torch plus a voice-conversion checkpoint |
-| coqui (XTTS v2) | needs torch; CPML license forbids commercial use |
-
-That is a real limitation of this benchmark, not a judgement about those
-engines. To score one, install it and run `jarvis bench` again: the harness
-picks it up automatically and records its own reported limitations.
-
-## What Piper does and does not do
-
-Verified here:
-
-- Natural, stable pronunciation in Arabic (Kareem), British English (Alan) and
-  American English (Lessac).
-- 0.16 RTF on CPU: roughly six times faster than real time, so a phone can
-  stream comfortably.
-- Sentence-level pacing driven by the instruction's pause list.
-
-Reported by the adapter itself, on every request:
+Reported by the adapter on every request:
 
 - No emotional conditioning. "Warm" is carried by wording, pauses and pace
-  only; the voice does not change timbre.
+  only; the timbre does not change.
 - No pitch control; pitch guidance is ignored.
 - No laughter or nonverbal vocalisations.
 
-So Piper is the reliable default, not the expressive ceiling. The router
-already prefers an installed engine that declares emotion controls, and reports
-the downgrade when it cannot.
+### Chatterbox
+
+Verified working for the same nine sentences. It exposes real controls, and they
+are wired to the emotion taxonomy:
+
+| Instruction field | Chatterbox parameter | Verified behaviour |
+|---|---|---|
+| emotional intensity | `exaggeration` (0.35-0.75) | audible difference between 0.35 and 0.75 |
+| prosody guidance | `cfg_weight` | subtle pacing change |
+| — | `temperature` | variation between takes |
+| language | `language_id` | `ar` selects Arabic |
+
+Measured limits:
+
+- **Speed.** 48.7 s median, RTF 11.3 on 4 vCPU. Unusable for live conversation
+  on this hardware; fine for pre-rendered replies.
+- **Accent.** Chatterbox takes its accent from a reference clip. Without one,
+  en-GB and en-US share the same base voice, so the two English profiles are not
+  yet audibly British vs American. A reference clip per profile is the fix and
+  is not done.
+- **Degeneration at high intensity.** The excited British sample at
+  exaggeration 0.9 was transcribed back as gibberish by Whisper
+  (`chatterbox-en-GB-excited-e09-degenerate.wav` is kept as evidence). The
+  adapter caps exaggeration at 0.75 as a result.
+- **No speed or pitch knobs.** Those instruction fields are ignored, and the
+  adapter reports them as ignored.
+- **No laughter or nonverbal vocalisations.** The adapter reports
+  "chatterbox does not render laughter or nonverbal vocalisations" on any request
+  that carries them.
+
+## Round-trip check with a speech recogniser
+
+Synthesised audio was transcribed with `faster-whisper` (small, int8) and
+compared with the input sentence. This is a cheap intelligibility smoke test,
+not a naturalness score.
+
+| Sample | Transcribed? |
+|---|---|
+| chatterbox ar warm | yes, the Arabic matches the input |
+| chatterbox ar reassuring | yes |
+| chatterbox en-GB warm | yes |
+| chatterbox en-GB excited @ 0.9 | **no**, degenerate output |
+
+## Free public APIs
+
+`jarvis providers --validate <name>` was run from this machine:
+
+| API | Status | Latency | Notes |
+|---|---|---|---|
+| open-meteo | 200 | 0.29 s | weather, no key |
+| frankfurter | 200 | 0.21 s | ECB exchange rates |
+| wikipedia | 200 | 0.11 s | REST summary |
+| hackernews | 200 | 0.20 s | Algolia search |
+| arxiv | 200 | 0.08 s | first attempt timed out at 15 s, succeeded on retry; XML body |
+| github | 200 | 0.67 s | anonymous rate limit applies without a token |
+
+## Engines registered but not installed
+
+VoxCPM, sherpa-onnx, OpenVoice and Coqui are listed with their declared
+capabilities and cost. None is installed here, so none is scored. Coqui XTTS is
+non-commercial, which makes it unusable for a shipped product without a licence.
+
+## Not measured here
+
+Naturalness, emotional authenticity, pronunciation across dialects and speaker
+consistency need human listeners. This harness deliberately does not invent
+scores for them. Use the WAV files in `docs/jarvis/samples/` for a listening pass
+and record the results before making any claim.
 
 ## Human listening
 
-Not done. Naturalness, emotional authenticity, pronunciation accuracy and
-dialect consistency need human listeners; this harness deliberately does not
-invent scores for them. Use the sample files for a listening pass and record
-results before making claims.
+Not performed. The repository has real audio, real latency numbers and
+recogniser round-trips, but no human preference scores. Say so when asked.

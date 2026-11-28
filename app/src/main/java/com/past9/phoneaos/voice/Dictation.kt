@@ -32,6 +32,8 @@ import kotlin.concurrent.thread
 class Dictation(
     private val apiKey: String,
     private val vocabulary: List<String> = emptyList(),
+    /** Language hints for the recogniser; JARVIS sets Arabic + English here. Empty = let the model decide. */
+    private val languageCodes: List<String> = listOf("en-ZA", "zu-ZA"),
     private val onText: (String) -> Unit,
     private val onEnd: (error: String?) -> Unit,
 ) {
@@ -80,8 +82,8 @@ class Dictation(
     private fun setup(): JSONObject {
         val tr = JSONObject()
         if (hints) {
-            // English as spoken here, with isiZulu mixed through it. Both are listed so the model does not have to guess one.
-            tr.put("languageCodes", JSONArray().put("en-ZA").put("zu-ZA"))
+            // Every hint is listed so the model does not have to guess which language was spoken.
+            tr.put("languageCodes", JSONArray(languageCodes))
             if (vocabulary.isNotEmpty()) tr.put("customVocabulary", JSONArray(vocabulary.take(100)))
         } else tr.put("languageCodes", JSONArray())
         return JSONObject().put("setup", JSONObject()

@@ -276,7 +276,7 @@ class MainActivity : ComponentActivity() {
             fun join(t: String) = if (t.isBlank()) base else if (base.isBlank()) t else base.trimEnd() + " " + t
             var heard = false
             val vocab = listOf(settings.agentName, settings.userName).filter { it.isNotBlank() && it != "Your agent" }
-            val d = com.past9.phoneaos.voice.Dictation(key, vocab, onText = { t -> runOnUiThread { heard = heard || t.isNotBlank(); draft = join(t) } }, onEnd = { err ->
+            val d = com.past9.phoneaos.voice.Dictation(key, vocab, settings.recognitionLanguages, onText = { t -> runOnUiThread { heard = heard || t.isNotBlank(); draft = join(t) } }, onEnd = { err ->
                 runOnUiThread { dictating = false; dictation = null; if (err != null && !heard) legacyMic() }
             })
             dictation = d; dictating = true; d.start()

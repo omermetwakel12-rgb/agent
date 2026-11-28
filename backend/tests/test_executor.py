@@ -92,3 +92,22 @@ def test_working_directory_is_jailed(tmp_path):
     result = ex.run("python", ["-c", "print(1)"], cwd="../../")
     assert not result.ok
     assert "escapes" in result.error
+
+
+def test_audit_never_records_a_credential(tmp_path):
+    ex = executor(tmp_path)
+    secret = "sk-live-abcdefghijklmnopqrstuvwx"
+    result = ex.run("python", ["-c", "print(1)", "--api-key", secret])
+    assert result.ok
+    written = (tmp_path / "audit.jsonl").read_text()
+    assert secret not in written
+    assert "<redacted>" in written
+
+
+def test_redaction_leaves_ordinary_arguments_alone():
+    from jarvis.tools.executor import redact_argv, redact
+
+    assert redact_argv(["list", "--limit", "5", "README.md"]) == ["list", "--limit", "5", "README.md"]
+    assert redact("nothing secret here") == "nothing secret here"
+    assert redact_argv(["tool", "--password", "hunter2"]) == ["tool", "--password", "<redacted>"]
+    assert "ghp_" not in redact("token ghp_abcdefghijklmnopqrstuvwxyz0123456789")

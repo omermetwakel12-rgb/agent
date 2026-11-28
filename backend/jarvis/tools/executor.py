@@ -155,7 +155,7 @@ class SandboxedExecutor:
         try:
             self._validate(policy, args, workdir)
         except PolicyViolation as exc:
-            self._audit({"ts": time.time(), "policy": policy_name, "argv": args, "blocked": str(exc)})
+            self._audit({"ts": time.time(), "policy": policy_name, "argv": redact_argv(args), "blocked": str(exc)})
             return ExecResult(False, error=str(exc))
 
         if policy.requires_approval:
@@ -187,7 +187,7 @@ class SandboxedExecutor:
             except ProcessLookupError:
                 pass
             proc.communicate()
-            self._audit({"ts": time.time(), "policy": policy_name, "argv": args, "timeout": policy.timeout_s})
+            self._audit({"ts": time.time(), "policy": policy_name, "argv": redact_argv(args), "timeout": policy.timeout_s})
             return ExecResult(False, error=f"timed out after {policy.timeout_s}s", duration_s=time.perf_counter() - started)
 
         out, err = out or "", err or ""
@@ -202,7 +202,7 @@ class SandboxedExecutor:
             {
                 "ts": time.time(),
                 "policy": policy_name,
-                "argv": args,
+                "argv": redact_argv(args),
                 "code": proc.returncode,
                 "duration_s": round(duration, 3),
                 "truncated": truncated,
@@ -210,6 +210,43 @@ class SandboxedExecutor:
             }
         )
         return result
+
+
+
+SECRET_FLAG = re.compile(r"^--?(?:[\w-]*(?:token|key|password|passwd|secret|credential|auth)[\w-]*)$", re.I)
+INLINE_SECRET = re.compile(r"(?P<prefix>--?[\w-]*(?:token|key|password|passwd|secret)=\S+)", re.I)
+TOKEN_SHAPES = (
+    re.compile(r"\bsk-[A-Za-z0-9_\-]{12,}\b"),
+    re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}\b"),
+    re.compile(r"\bBearer\s+[A-Za-z0-9._\-]{12,}\b"),
+)
+REDACTED = "<redacted>"
+
+
+def redact(text: str) -> str:
+    """Mask anything that looks like a credential before it reaches a log."""
+    out = text
+    for pattern in TOKEN_SHAPES:
+        out = pattern.sub(REDACTED, out)
+    out = INLINE_SECRET.sub(lambda m: m.group("prefix").split("=")[0] + "=" + REDACTED, out)
+    return out
+
+
+def redact_argv(args: list[str]) -> list[str]:
+    """Mask the value after a secret-looking flag, and any credential-shaped token."""
+    out: list[str] = []
+    hide_next = False
+    for arg in args:
+        if hide_next:
+            out.append(REDACTED)
+            hide_next = False
+            continue
+        if SECRET_FLAG.match(arg):
+            out.append(arg)
+            hide_next = True
+            continue
+        out.append(redact(arg))
+    return out
 
 
 def secret_env_keys(env: dict[str, str] | None = None) -> list[str]:

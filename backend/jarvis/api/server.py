@@ -27,6 +27,7 @@ from ..tools.builtin import register_builtins
 from ..tools.registry import UnifiedToolRegistry
 from ..voice.engines.catalog import describe_all, installed
 from ..voice.languages import PROFILES, detect_language
+from ..providers.registry import ProviderRegistry
 from ..voice.router import NoEngineAvailable, VoiceRouter
 
 
@@ -62,6 +63,7 @@ def create_app(
     memory: MemoryStore | None = None,
     registry: UnifiedToolRegistry | None = None,
     router: VoiceRouter | None = None,
+    providers: ProviderRegistry | None = None,
 ) -> FastAPI:
     root = Path(data_dir or os.environ.get("JARVIS_DATA_DIR", ".jarvis"))
     root.mkdir(parents=True, exist_ok=True)
@@ -72,6 +74,7 @@ def create_app(
     if not registry.all():
         register_builtins(registry, memory)
     router = router or VoiceRouter()
+    providers = providers or ProviderRegistry()
     emotions = EmotionalExpressionEngine()
     spoken = SpokenStatusPolicy()
 
@@ -80,6 +83,7 @@ def create_app(
     app.state.memory = memory
     app.state.registry = registry
     app.state.router = router
+    app.state.providers = providers
     app.state.emotions = emotions
     app.state.spoken = spoken
 
@@ -206,6 +210,36 @@ def create_app(
     @app.get("/tools/analytics")
     def tools_analytics() -> dict:
         return {"stats": registry.stats(), "usage": registry.analytics()}
+
+    @app.get("/providers")
+    def providers_index() -> dict:
+        return providers.to_dict()
+
+    @app.get("/providers/{name}")
+    def provider_detail(name: str) -> dict:
+        for spec_name, spec in providers.model_providers.items():
+            if spec_name == name:
+                ok, why = providers.configured(name)
+                return {
+                    "name": name,
+                    "kind": spec.kind,
+                    "cost": spec.cost.value,
+                    "free_tier": spec.free_tier,
+                    "configured": ok,
+                    "why": why,
+                    "models": [m.id for m in providers.models_for(name)],
+                }
+        for api in providers.apis.values():
+            if api.name == name:
+                return {
+                    "name": api.name,
+                    "title": api.title,
+                    "verified": api.verified,
+                    "verified_note": api.verified_note,
+                    "params": api.params,
+                    "url_template": api.url_template,
+                }
+        raise HTTPException(404, "unknown provider")
 
     @app.get("/memory")
     def memory_recall(q: str = Query(..., min_length=1), limit: int = 5) -> dict:

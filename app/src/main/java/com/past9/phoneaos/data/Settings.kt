@@ -77,6 +77,8 @@ data class AgentSettings(
     val liveEnabled: Boolean = false,
     /** Play voice notes (and read replies) automatically while earphones are in. */
     val autoPlayEarphones: Boolean = true,
+    /** Languages the recogniser is told to expect, most specific first (e.g. ar, en-GB). */
+    val recognitionLanguages: List<String> = listOf("en-ZA", "zu-ZA"),
 ) {
     val ready: Boolean get() = when (mode) {
         PowerMode.API_KEY -> hasKey
@@ -129,6 +131,8 @@ class SettingsStore(context: Context) {
             ttsVoice = prefs.getString("ttsVoice", "") ?: "",
             liveEnabled = prefs.getBoolean("liveEnabled", false),
             autoPlayEarphones = prefs.getBoolean("autoPlayEarphones", true),
+            recognitionLanguages = (prefs.getString("recognitionLanguages", null) ?: "en-ZA\nzu-ZA")
+                .split("\n").filter { it.isNotBlank() }.ifEmpty { listOf("en-ZA", "zu-ZA") },
             notifApps = prefs.getStringSet("notifApps", emptySet()) ?: emptySet(),
             browserProfiles = (prefs.getString("browserProfiles", null) ?: "Personal").split("\n").filter { it.isNotBlank() }.ifEmpty { listOf("Personal") },
             subKind = runCatching { SubKind.valueOf(prefs.getString("subKind", "CLAUDE")!!) }.getOrDefault(SubKind.CLAUDE),
@@ -166,6 +170,9 @@ class SettingsStore(context: Context) {
     fun setSubHelperModel(m: String) = edit { putString("subHelperModel_" + _state.value.subKind.name, m) }
     fun setTts(provider: String, voice: String) = edit { putString("ttsProvider", provider); putString("ttsVoice", voice) }
     fun setAutoPlayEarphones(on: Boolean) = edit { putBoolean("autoPlayEarphones", on) }
+    fun setRecognitionLanguages(tags: List<String>) = edit {
+        putString("recognitionLanguages", tags.map { it.trim() }.filter { it.isNotBlank() }.distinct().joinToString("\n"))
+    }
     fun setLive(on: Boolean) = edit { putBoolean("liveEnabled", on) }
     /** A voice key: its own, or the user's main API key when it's the same provider. */
     fun voiceKey(provider: String): String? = secrets.getString("voice_$provider", null)?.takeIf { it.isNotBlank() } ?: when (provider) {

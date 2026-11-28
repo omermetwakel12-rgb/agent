@@ -1,0 +1,27 @@
+[
+ {
+  "slug": "en-GB-excited",
+  "ok": true,
+  "engine": "chatterbox",
+  "duration_s": 4.28,
+  "latency_s": 56.378,
+  "sample_rate": 24000,
+  "applied": [
+   "exaggeration=0.750",
+   "cfg_weight=0.500",
+   "temperature=0.685",
+   "language_id=en"
+  ],
+  "limitations": [
+   "chatterbox accent comes from reference audio; without one, en-GB and en-US share a base voice",
+   "chatterbox exposes no speed or pitch controls; those fields were ignored",
+   "CPU generation is far slower than real time (see docs/jarvis/benchmark.md)"
+  ],
+  "error": "",
+  "wall_s": 56.4,
+  "text": "That is wonderful news. I am genuinely delighted for you.",
+  "language": "en-GB",
+  "emotion": "excited",
+  "intensity": 0.9
+ }
+]

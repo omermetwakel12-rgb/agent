@@ -8,40 +8,9 @@ run on the standard sentences in this repository and listened to by a human.
 from __future__ import annotations
 
 from .base import Capabilities, CostClass, EmotionControl, EngineInfo, TTSEngine
+from .chatterbox import ChatterboxEngine
 from .declared import DeclaredEngine
 from .piper import PiperEngine
-
-
-class ChatterboxEngine(DeclaredEngine):
-    python_module = "chatterbox"
-
-    info = EngineInfo(
-        name="chatterbox",
-        repo="https://github.com/resemble-ai/chatterbox",
-        summary=(
-            "Resemble AI TTS with an emotion-exaggeration control and reference-audio cloning. "
-            "The multilingual checkpoint advertises Arabic; dialect quality is unmeasured here."
-        ),
-        capabilities=Capabilities(
-            languages=frozenset({"en", "ar", "fr", "de", "es", "it", "pt", "hi", "ja", "ko", "zh"}),
-            dialects=frozenset({"en-GB", "en-US", "ar-MSA", "ar-EG"}),
-            emotion_control=EmotionControl.EXAGGERATION,
-            supports_laughter=False,
-            supports_nonverbal=False,
-            supports_speed=False,
-            supports_pitch=False,
-            supports_streaming=False,
-            supports_voice_cloning=True,
-            sample_rate=24000,
-            license="MIT",
-            commercial_use=True,
-            hardware="gpu-recommended",
-            cost=CostClass.FREE_LOCAL,
-            verified=False,
-            verified_note="declared from upstream docs; not run here (GPU + multi-GB weights)",
-        ),
-        install_hint="pip install chatterbox-tts (needs torch; multilingual checkpoint for Arabic)",
-    )
 
 
 class VoxCPMEngine(DeclaredEngine):
