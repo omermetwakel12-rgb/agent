@@ -1,0 +1,44 @@
+# One-click Render blueprint for the JARVIS Nexus service.
+#
+# Render dashboard -> New -> Blueprint -> pick this repo -> Apply.
+# Render reads this file, builds ./Dockerfile, injects PORT, and generates
+# JARVIS_API_TOKEN for you (read it in the dashboard, paste it into the app).
+#
+# Free tier note: Render's free instances do not support persistent disks, so
+# /data is ephemeral there: memory survives a restart of the process but not a
+# redeploy or a sleep/wake cycle. Add the disk block below on a paid instance
+# if you need durable memory.
+services:
+  - type: web
+    name: jarvis-nexus
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: free
+    region: frankfurt
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: JARVIS_API_TOKEN
+        generateValue: true
+      - key: JARVIS_TRUST_PROXY
+        value: "true"
+      - key: JARVIS_DATA_DIR
+        value: /data
+      - key: JARVIS_WORKSPACE
+        value: /workspace
+      - key: JARVIS_RATE_LIMIT
+        value: "30"
+      - key: JARVIS_RUN_TIMEOUT_S
+        value: "20"
+      - key: JARVIS_MAX_STEPS
+        value: "8"
+      - key: JARVIS_GRANTED_PERMISSIONS
+        value: fs.read,fs.write
+      - key: JARVIS_ALLOW_PAID
+        value: "false"
+    # Uncomment on a paid instance for durable memory:
+    # disk:
+    #   name: jarvis-data
+    #   mountPath: /data
+    #   sizeGB: 1
