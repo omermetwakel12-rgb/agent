@@ -10,6 +10,7 @@ from pathlib import Path
 
 from . import __version__
 from .core.graph import PHI, Graph
+from .core.nexus import NexusCore
 from .storage.persistent_memory import PersistentMemory
 from .emotions.context import ConversationContext
 from .emotions.engine import EmotionalExpressionEngine
@@ -279,6 +280,29 @@ def cmd_memory(args) -> int:
     return 0
 
 
+def cmd_run(args) -> int:
+    durable = _durable(args)
+    registry = UnifiedToolRegistry()
+    register_builtins(registry, durable)
+    core = NexusCore(
+        memory=durable,
+        workspace=args.workspace,
+        graph=durable.load_graph(),
+        tools=registry,
+        index_root=args.index_root,
+        allow_paid=args.allow_paid,
+        granted_permissions=tuple(args.grant or ("fs.read", "fs.write")),
+    )
+    result = core.run(
+        args.instruction,
+        locale=args.locale,
+        max_steps=args.max_steps,
+        approve_dangerous=args.approve_dangerous,
+    )
+    _print(result.to_dict())
+    return 0 if result.status == "completed" else 1
+
+
 def cmd_serve(args) -> int:
     try:
         import uvicorn
@@ -377,6 +401,20 @@ def main(argv: list[str] | None = None) -> int:
     mstats = msub.add_parser("stats", help="local and remote state")
     mstats.set_defaults(memory_command="stats")
     memory.set_defaults(func=cmd_memory)
+
+    run = sub.add_parser("run", help="execute one instruction through nexus: plan, council, execute, verify")
+    run.add_argument("instruction", help="the task, in Arabic or English")
+    run.add_argument("--locale", choices=("ar", "en"), default=None)
+    run.add_argument("--max-steps", type=int, default=None)
+    run.add_argument("--workspace", default=os.environ.get("JARVIS_WORKSPACE", "workspace"))
+    run.add_argument("--index-root", default=os.environ.get("JARVIS_INDEX_ROOT") or None)
+    run.add_argument("--data-dir", default=os.environ.get("JARVIS_DATA_DIR", ".jarvis"))
+    run.add_argument("--grant", action="append", metavar="PERMISSION", default=None,
+                     help="permission to grant, repeatable (default: fs.read, fs.write)")
+    run.add_argument("--approve-dangerous", action="store_true",
+                     help="allow steps whose effects leave the workspace jail")
+    run.add_argument("--allow-paid", action="store_true", help="allow paid tool tiers")
+    run.set_defaults(func=cmd_run)
 
     serve = sub.add_parser("serve", help="run the HTTP/SSE server")
     serve.add_argument("--host", default=os.environ.get("JARVIS_HOST", "127.0.0.1"))

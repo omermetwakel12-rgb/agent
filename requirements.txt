@@ -1,0 +1,6 @@
+# Root-level requirements so Procfile hosts (Render, Railway) can install the
+# service without a Dockerfile. The package itself carries no dependencies; the
+# HTTP layer needs exactly these two.
+-e ./backend
+fastapi>=0.110,<1
+uvicorn>=0.29,<1

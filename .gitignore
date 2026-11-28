@@ -23,6 +23,10 @@ cloudflare_worker/node_modules/
 *.pyc
 __pycache__/
 
+# Nexus service runtime output (workspace jail + local memory)
+workspace/
+backend/workspace/
+
 # Local voice models and generated audio
 *.onnx
 *.onnx.json

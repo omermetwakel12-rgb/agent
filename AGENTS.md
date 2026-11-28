@@ -12,11 +12,16 @@ Android Kotlin agent app (`com.past9.phoneaos`) plus the Python JARVIS core in
 
 # Backend
 pip install -e "backend[dev,voice]"
-python -m pytest backend/tests -q           # 148 tests
+python -m pytest backend/tests -q           # 193 tests
+jarvis run "create a small project"         # nexus: plan -> council -> execute -> verify
+uvicorn jarvis.service.app:app --port 7860  # deployable service (needs backend[server])
 jarvis bench --out bench-out                # needs piper-tts + voices
 jarvis demo --speak                         # Arabic end-to-end run
 jarvis graph index --root backend           # code graph snapshot
 jarvis memory sync                          # no-op and honest when Supabase is unset
+
+# Service image (builds as uid 10001, listens on $PORT, default 7860)
+docker build -t jarvis-nexus . && docker run -p 7860:7860 jarvis-nexus
 
 # Edge gateway
 cd cloudflare_worker && node --check src/index.js && npm test
@@ -38,6 +43,12 @@ run only: `./gradlew -I .toolchain/mirror.init.gradle <task>`.
 - A failed task is never voiced with the success template.
 - API-Anything operations are `declared`, never `trusted`.
 - CLI execution goes through `jarvis/tools/executor.py` only.
+- The nexus planner is deterministic. Never describe its plans as model
+  reasoning, and keep `limitations[]` populated.
+- A run reports `verification: inconclusive` when it wrote nothing; that is not
+  a pass, and the answer text must not imply one.
+- Councils veto with reasons attached. A blocked step never silently retries as
+  another step.
 - Paid tools are refused unless `allow_paid=True` is passed deliberately.
 - Secrets never enter the repo; `.env.example` holds placeholders.
 

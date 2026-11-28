@@ -22,6 +22,7 @@ jarvis memory add "المستخدم يفضل العربية" --kind preference -
 jarvis memory search "العربية"
 jarvis memory sync                   # push/pull with Supabase when configured
 jarvis serve                         # HTTP + SSE on 127.0.0.1:8765
+jarvis run "create a small project"   # one instruction: plan, council, execute, verify
 ```
 
 ## HTTP API
@@ -49,6 +50,32 @@ jarvis serve                         # HTTP + SSE on 127.0.0.1:8765
 | GET | `/storage` | local memory count, dirty rows, Supabase reachability |
 | POST | `/storage/sync` | `{"push": true, "pull": true}`; reports, never raises |
 
+## Nexus service (deployable)
+
+`jarvis/service/app.py` is a standalone FastAPI service for hosts that only want
+the task API: `POST /api/v1/run` (alias `/api/v1/agent`) takes
+`{"instruction": "..."}`, and returns the plan, each council verdict, every step
+result, the verification checks and an answer in the request's language.
+
+```bash
+pip install -e "backend[server]"
+uvicorn jarvis.service.app:app --host 0.0.0.0 --port 7860
+```
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/healthz` | liveness, version, whether a token is required |
+| GET | `/readyz` | workspace writable, capabilities, tool count; 503 when not ready |
+| GET | `/api/v1/meta` | engine capabilities, limits, locales |
+| POST | `/api/v1/run` | run one instruction (Arabic or English) |
+| POST | `/api/v1/agent` | alias of `/api/v1/run` |
+| GET | `/api/v1/tasks/{id}` | fetch a finished run from the bounded history |
+
+Bearer auth via `JARVIS_API_TOKEN`, a per-IP rate limit, a run timeout, a 64 KiB
+body cap and one error envelope are built in. `Dockerfile`, `Procfile` and
+`requirements.txt` at the repository root deploy it on Render, Railway or
+Hugging Face Spaces; see `docs/jarvis/service.md`.
+
 ## Layout
 
 ```
@@ -60,8 +87,9 @@ jarvis/providers  model providers, free public APIs, usage tracking
 jarvis/memory     durable SQLite memory
 jarvis/core       topological graph engine (phi-decay relevance, AST indexer)
 jarvis/storage    Supabase REST client and the durable memory layer
-jarvis/api        FastAPI app
-tests             148 tests, no network, no mocks of the code under test
+jarvis/api        FastAPI app (voice, state, tools, graph, storage, SSE)
+jarvis/service    standalone Nexus service: run endpoint, auth, limits
+tests             193 tests, no network, no mocks of the code under test
 ```
 
 ## Chatterbox
