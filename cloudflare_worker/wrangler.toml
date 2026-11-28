@@ -1,0 +1,21 @@
+# Edge gateway for JARVIS: metadata reads only, never speech synthesis.
+#
+# Secrets are not stored here. Set them once per environment:
+#   wrangler secret put JARVIS_EDGE_TOKEN
+#   wrangler secret put SUPABASE_URL
+#   wrangler secret put SUPABASE_SERVICE_ROLE_KEY
+name = "jarvis-edge"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+# Keep the free plan honest: no cron triggers, no Durable Objects, no KV writes.
+# Every request is a handful of PostgREST calls, well inside the CPU limit.
+[observability]
+enabled = true
+
+[vars]
+# Non-secret configuration only.
+JARVIS_NAMESPACE = "default"
+# Set to your app origin to enable CORS, or leave empty to disable it entirely.
+ALLOWED_ORIGIN = ""

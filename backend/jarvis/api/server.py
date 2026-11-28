@@ -16,11 +16,13 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from .. import __version__
+from ..core.graph import PHI, Graph
 from ..emotions.context import ConversationContext
 from ..emotions.engine import EmotionalExpressionEngine
 from ..emotions.model import EmotionState
 from ..emotions.taxonomy import DeliveryStyle, Emotion
 from ..memory.store import MemoryStore
+from ..storage.persistent_memory import PersistentMemory
 from ..state.machine import STATES, OperationalState, StateMachine, StateStore, StateTransitionError
 from ..state.updates import SpokenStatusPolicy
 from ..tools.builtin import register_builtins
@@ -56,6 +58,39 @@ class MemoryBody(BaseModel):
     importance: float = 0.5
 
 
+class GraphIndexBody(BaseModel):
+    root: str = "."
+    include_tests: bool = True
+
+
+class GraphQueryBody(BaseModel):
+    origin: str
+    depth: int = 3
+    limit: int = 10
+
+
+class SyncBody(BaseModel):
+    push: bool = True
+    pull: bool = True
+    limit: int = 200
+
+
+def _resolve_graph_root(raw: str) -> Path:
+    """Keep indexing inside an explicit allowlist when the operator set one."""
+    candidate = Path(raw).expanduser()
+    if not candidate.is_absolute():
+        candidate = Path.cwd() / candidate
+    resolved = candidate.resolve()
+    if not resolved.is_dir():
+        raise HTTPException(400, f"not a directory: {raw}")
+    allowed = os.environ.get("JARVIS_GRAPH_ALLOWED_ROOT")
+    if allowed:
+        root_allowed = Path(allowed).expanduser().resolve()
+        if resolved != root_allowed and root_allowed not in resolved.parents:
+            raise HTTPException(403, "path is outside JARVIS_GRAPH_ALLOWED_ROOT")
+    return resolved
+
+
 def create_app(
     *,
     data_dir: str | Path | None = None,
@@ -73,6 +108,7 @@ def create_app(
     registry = registry or UnifiedToolRegistry()
     if not registry.all():
         register_builtins(registry, memory)
+    durable = PersistentMemory(root / "persistent-memory.json")
     router = router or VoiceRouter()
     providers = providers or ProviderRegistry()
     emotions = EmotionalExpressionEngine()
@@ -85,6 +121,7 @@ def create_app(
     app.state.router = router
     app.state.providers = providers
     app.state.emotions = emotions
+    app.state.durable = durable
     app.state.spoken = spoken
 
     @app.get("/health")
@@ -240,6 +277,47 @@ def create_app(
                     "url_template": api.url_template,
                 }
         raise HTTPException(404, "unknown provider")
+
+
+    @app.get("/storage")
+    def storage_stats() -> dict:
+        return durable.stats()
+
+    @app.post("/storage/sync")
+    def storage_sync(body: SyncBody | None = None) -> dict:
+        options = body or SyncBody()
+        return durable.sync(push=options.push, pull=options.pull, limit=options.limit)
+
+    @app.get("/graph")
+    def graph_stats() -> dict:
+        graph = durable.load_graph()
+        stats = graph.stats()
+        stats["phi"] = round(PHI, 6)
+        stats["stored_at"] = str(durable.path)
+        return stats
+
+    @app.post("/graph/index")
+    def graph_index(body: GraphIndexBody) -> dict:
+        target = _resolve_graph_root(body.root)
+        graph = Graph(durable.namespace)
+        report = graph.index_codebase(str(target), include_tests=body.include_tests)
+        durable.save_graph(graph)
+        return {"index": report, "nodes": len(graph), "edges": len(graph.edges())}
+
+    @app.post("/graph/query")
+    def graph_query(body: GraphQueryBody) -> dict:
+        graph = durable.load_graph()
+        if not graph.has_node(body.origin):
+            raise HTTPException(404, f"unknown node '{body.origin}'")
+        depth = max(1, min(body.depth, 4))
+        limit = max(1, min(body.limit, 100))
+        ranked = graph.relevance(body.origin, max_depth=depth, limit=limit)
+        return {
+            "origin": body.origin,
+            "phi": round(PHI, 6),
+            "depth": depth,
+            "results": [{"node": node, "score": score} for node, score in ranked],
+        }
 
     @app.get("/memory")
     def memory_recall(q: str = Query(..., min_length=1), limit: int = 5) -> dict:

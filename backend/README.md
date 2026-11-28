@@ -16,6 +16,11 @@ jarvis bench --engines chatterbox     # measure one engine only
 jarvis providers --free-only          # model providers and free public APIs
 jarvis tools --query "research the web"
 jarvis demo --speak                  # the Arabic end-to-end run
+jarvis graph index --root .          # map modules, classes, functions, imports
+jarvis graph query mod:jarvis.core.graph --limit 5
+jarvis memory add "المستخدم يفضل العربية" --kind preference --importance 0.9
+jarvis memory search "العربية"
+jarvis memory sync                   # push/pull with Supabase when configured
 jarvis serve                         # HTTP + SSE on 127.0.0.1:8765
 ```
 
@@ -38,6 +43,11 @@ jarvis serve                         # HTTP + SSE on 127.0.0.1:8765
 | POST/GET | `/memory` | remember / recall |
 | GET | `/providers` | model providers (cost, configured), free APIs, usage |
 | GET | `/providers/{name}` | one provider or API, with what it needs |
+| GET | `/graph` | graph stats, fingerprint, phi, storage path |
+| POST | `/graph/index` | `{"root": "backend", "include_tests": false}` |
+| POST | `/graph/query` | `{"origin": "mod:jarvis.core.graph", "depth": 3, "limit": 10}` |
+| GET | `/storage` | local memory count, dirty rows, Supabase reachability |
+| POST | `/storage/sync` | `{"push": true, "pull": true}`; reports, never raises |
 
 ## Layout
 
@@ -48,8 +58,10 @@ jarvis/state      state machine, event log, spoken status policy
 jarvis/tools      registry, policy, sandbox, CLI-Anything, API-Anything, MCP
 jarvis/providers  model providers, free public APIs, usage tracking
 jarvis/memory     durable SQLite memory
+jarvis/core       topological graph engine (phi-decay relevance, AST indexer)
+jarvis/storage    Supabase REST client and the durable memory layer
 jarvis/api        FastAPI app
-tests             101 tests, no network, no mocks of the code under test
+tests             148 tests, no network, no mocks of the code under test
 ```
 
 ## Chatterbox

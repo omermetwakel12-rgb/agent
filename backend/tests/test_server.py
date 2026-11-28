@@ -114,3 +114,44 @@ def test_events_stream_replays_persisted_history(tmp_path):
     payloads = [line for line in lines if line.startswith("data: ")]
     decoded = [json.loads(p.split("data: ", 1)[1]) for p in payloads]
     assert any(d.get("state") == "listening" for d in decoded)
+
+
+def test_graph_endpoints_index_and_query(client, tmp_path):
+    package = tmp_path / "sample" / "pkg"
+    package.mkdir(parents=True)
+    (package / "__init__.py").write_text("")
+    (package / "core.py").write_text("import json\n\n\ndef helper():\n    return json.dumps({})\n\n\nclass Widget:\n    def build(self):\n        return helper()\n")
+    (package / "app.py").write_text("from .core import Widget\n\n\ndef run():\n    return Widget().build()\n")
+
+    empty = client.get("/graph").json()
+    assert empty["nodes"] == 0
+    assert empty["phi"] == 1.618034
+
+    report = client.post("/graph/index", json={"root": str(tmp_path / "sample"), "include_tests": False})
+    assert report.status_code == 200
+    body = report.json()
+    assert body["nodes"] > 3
+    assert body["index"]["files_scanned"] == 3
+
+    query = client.post("/graph/query", json={"origin": "mod:pkg.core", "depth": 2, "limit": 5})
+    assert query.status_code == 200
+    ranked = query.json()["results"]
+    assert ranked and all(entry["score"] > 0 for entry in ranked)
+    assert ranked[0]["node"].startswith(("cls:", "fn:", "mod:"))
+
+    missing = client.post("/graph/query", json={"origin": "mod:nope"})
+    assert missing.status_code == 404
+
+    bad_root = client.post("/graph/index", json={"root": str(tmp_path / "does-not-exist")})
+    assert bad_root.status_code == 400
+
+
+def test_storage_endpoints_report_offline_state(client):
+    stats = client.get("/storage").json()
+    assert stats["memories"] == 0
+    assert stats["remote"]["available"] is False
+    assert abs(stats["decay"]["phi"] - 1.618033988749895) < 1e-5
+
+    sync = client.post("/storage/sync", json={"push": True, "pull": True}).json()
+    assert sync["connected"] is False
+    assert sync["errors"]

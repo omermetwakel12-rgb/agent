@@ -9,6 +9,8 @@ import sys
 from pathlib import Path
 
 from . import __version__
+from .core.graph import PHI, Graph
+from .storage.persistent_memory import PersistentMemory
 from .emotions.context import ConversationContext
 from .emotions.engine import EmotionalExpressionEngine
 from .emotions.model import EmotionState
@@ -197,6 +199,86 @@ def cmd_demo(args) -> int:
     return 0
 
 
+def _durable(args) -> PersistentMemory:
+    data_dir = Path(getattr(args, "data_dir", None) or os.environ.get("JARVIS_DATA_DIR", ".jarvis"))
+    return PersistentMemory(data_dir / "persistent-memory.json")
+
+
+def cmd_graph(args) -> int:
+    durable = _durable(args)
+    if args.graph_command == "index":
+        graph = Graph(durable.namespace)
+        report = graph.index_codebase(str(Path(args.root)), include_tests=not args.no_tests)
+        durable.save_graph(graph)
+        merged = {"saved": True, "path": str(durable.path)}
+        _print({"index": report, **merged})
+        return 0
+    if args.graph_command == "stats":
+        _print(durable.load_graph().stats())
+        return 0
+    graph = durable.load_graph()
+    if not len(graph):
+        print("graph is empty; run `jarvis graph index --root <dir>` first", file=sys.stderr)
+        return 2
+    origin = args.origin
+    if not graph.has_node(origin):
+        matches = [n.id for n in graph.nodes() if origin.lower() in n.id.lower()][:10]
+        _print({"error": f"unknown node '{origin}'", "did_you_mean": matches})
+        return 2
+    ranked = graph.relevance(origin, max_depth=args.depth, limit=args.limit)
+    _print(
+        {
+            "origin": origin,
+            "phi": round(PHI, 6),
+            "depth": args.depth,
+            "results": [{"node": node_id, "score": score} for node_id, score in ranked],
+            "stats": {"nodes": len(graph), "edges": len(graph.edges())},
+        }
+    )
+    return 0
+
+
+def cmd_memory(args) -> int:
+    durable = _durable(args)
+    if args.memory_command == "add":
+        record = durable.remember(
+            args.text,
+            kind=args.kind,
+            tags=tuple(args.tags or ()),
+            importance=args.importance,
+        )
+        durable.flush()
+        _print(record.to_dict() | {"preview": record.preview})
+        return 0
+    if args.memory_command == "search":
+        hits = durable.recall(args.query, limit=args.limit)
+        durable.flush()
+        _print(
+            {
+                "query": args.query,
+                "count": len(hits),
+                "memories": [
+                    {
+                        "checksum": record.checksum,
+                        "kind": record.kind,
+                        "preview": record.preview,
+                        "importance": record.importance,
+                        "phi_weight": round(record.phi_weight(), 6),
+                        "tags": list(record.tags),
+                    }
+                    for record in hits
+                ],
+            }
+        )
+        return 0
+    if args.memory_command == "sync":
+        report = durable.sync(push=not args.no_push, pull=not args.no_pull)
+        _print(report)
+        return 0 if report.get("connected") or report.get("errors") else 0
+    _print(durable.stats())
+    return 0
+
+
 def cmd_serve(args) -> int:
     try:
         import uvicorn
@@ -258,6 +340,43 @@ def main(argv: list[str] | None = None) -> int:
     demo.add_argument("--fail", action="store_true", help="exercise the failure path")
     demo.add_argument("--speak", action="store_true")
     demo.set_defaults(func=cmd_demo)
+
+    graph = sub.add_parser("graph", help="knowledge graph: index the codebase, query neighbours, show stats")
+    graph.add_argument("--data-dir", default=None, help="where the graph snapshot lives")
+    gsub = graph.add_subparsers(dest="graph_command", required=True)
+    gindex = gsub.add_parser("index", help="scan a Python tree into the graph")
+    gindex.add_argument("--root", default=".")
+    gindex.add_argument("--no-tests", action="store_true", help="skip test modules")
+    gindex.set_defaults(graph_command="index")
+    gquery = gsub.add_parser("query", help="rank nodes by golden-ratio proximity")
+    gquery.add_argument("origin", help="node id, e.g. mod:jarvis.core.graph")
+    gquery.add_argument("--depth", type=int, default=3)
+    gquery.add_argument("--limit", type=int, default=10)
+    gquery.set_defaults(graph_command="query")
+    gstats = gsub.add_parser("stats", help="node/edge counts and fingerprint")
+    gstats.set_defaults(graph_command="stats")
+    graph.set_defaults(func=cmd_graph)
+
+    memory = sub.add_parser("memory", help="durable memory: add, search, sync with Supabase, stats")
+    memory.add_argument("--data-dir", default=None)
+    msub = memory.add_subparsers(dest="memory_command", required=True)
+    madd = msub.add_parser("add", help="store a memory")
+    madd.add_argument("text")
+    madd.add_argument("--kind", default="note")
+    madd.add_argument("--tags", nargs="*", default=None)
+    madd.add_argument("--importance", type=float, default=0.5)
+    madd.set_defaults(memory_command="add")
+    msearch = msub.add_parser("search", help="recall with phi decay")
+    msearch.add_argument("query")
+    msearch.add_argument("--limit", type=int, default=5)
+    msearch.set_defaults(memory_command="search")
+    msync = msub.add_parser("sync", help="push/pull with Supabase (no-op when unconfigured)")
+    msync.add_argument("--no-push", action="store_true")
+    msync.add_argument("--no-pull", action="store_true")
+    msync.set_defaults(memory_command="sync")
+    mstats = msub.add_parser("stats", help="local and remote state")
+    mstats.set_defaults(memory_command="stats")
+    memory.set_defaults(func=cmd_memory)
 
     serve = sub.add_parser("serve", help="run the HTTP/SSE server")
     serve.add_argument("--host", default=os.environ.get("JARVIS_HOST", "127.0.0.1"))

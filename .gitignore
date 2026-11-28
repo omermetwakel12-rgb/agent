@@ -13,6 +13,13 @@ backend/**/__pycache__/
 backend/.pytest_cache/
 backend/bench-out/
 backend/.jarvis-demo/
+backend/.jarvis/
+.jarvis/
+persistent-memory.json
+
+# Cloudflare worker build cache
+cloudflare_worker/.wrangler/
+cloudflare_worker/node_modules/
 *.pyc
 __pycache__/
 
