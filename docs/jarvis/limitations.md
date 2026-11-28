@@ -13,7 +13,7 @@ What is implemented and verified in this repository, and what is not.
 | American English synthesis | 3 WAVs, 3.4-4.2 s, distinct voice (`en_US-lessac`) |
 | Language detection | script-based, tested for Arabic and English |
 | Code-switching | mixed Arabic/English text splits into per-language segments |
-| Emotion taxonomy | 16 emotions, 10 delivery styles, 16 vocal behaviours |
+| Emotion taxonomy | 16 emotions, 10 delivery styles, 15 vocal behaviours |
 | State engine | 15 states, illegal transitions rejected, SQLite persistence, replay |
 | Spoken status | rate-limited, information-gated, failure never voiced as success |
 | Tool registry | dedupe, semantic search, trust/cost/permission checks, analytics |

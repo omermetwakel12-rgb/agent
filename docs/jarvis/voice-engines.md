@@ -13,8 +13,9 @@ not a capability claim: each entry records what the model actually exposes, and
 | openvoice | tone conversion | reference tone | no | free, local | MIT | no |
 | coqui XTTS v2 | yes | none | no | free, local | **CPML: non-commercial** | no |
 
-`premium-tts` (a stand-in for hosted ElevenLabs-class APIs) is registered only
-so the cost policy has something to block. It is `PAID` and refused by default.
+`premium-tts` is a tool descriptor for a hosted ElevenLabs-class API, not a
+local engine. It is tier `PAID`, so `ZeroCostPolicy` refuses it unless
+`allow_paid=True` is passed deliberately.
 
 ## Selection rules
 

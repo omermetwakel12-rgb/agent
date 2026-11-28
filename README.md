@@ -55,7 +55,7 @@ state.
 
 - **Three first-class voice profiles**: Arabic (MSA, plus dialects only where the
   model genuinely supports them), British English and American English.
-- **16 emotions, 10 delivery styles, 16 vocal behaviours**, decided from the
+- **16 emotions, 10 delivery styles, 15 vocal behaviours**, decided from the
   conversation and vetoed by the operational state: no jokes in an error, no
   cheerful "all done" when the task failed.
 - **15 operational states** with entry/exit conditions, spoken policy, orb
