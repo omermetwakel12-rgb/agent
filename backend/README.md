@@ -9,7 +9,7 @@ pip install -e "backend[server,voice]"
 
 jarvis states                        # the 15 operational states and their policies
 jarvis engines                       # voice engine capability matrix
-jarvis plan "تمام، سأبدأ الآن" --language ar --emotion satisfied
+jarvis plan "تمام، سأبدأ الآن" --language ar --operational-state executing
 jarvis speak "مساء الخير يا سيدي." --language ar --out out
 jarvis bench                         # synthesise and measure installed engines
 jarvis tools --query "research the web"
@@ -26,9 +26,9 @@ jarvis serve                         # HTTP + SSE on 127.0.0.1:8765
 | GET | `/states` | all states and policies |
 | POST | `/state/transition` | `{"state": "...", "payload": {...}}`; 409 if illegal |
 | GET | `/events?last_event_id=N` | SSE stream; replays what a client missed (`once=true` for a snapshot) |
-| POST | `/voice/plan` | emotion decision + voice instruction for text |
+| POST | `/voice/plan` | emotion decision + voice instruction + the three profiles |
 | GET | `/voice/engines` | engine capabilities and honesty flags |
-| GET | `/voice/profiles` | the three voice profiles |
+| GET | `/orb` | current orb parameters only |
 | GET | `/tools/search?q=` | semantic tool search |
 | GET | `/tools` | compact index (free tools only by default) |
 | GET | `/tools/{provider}/{name}` | full descriptor |
