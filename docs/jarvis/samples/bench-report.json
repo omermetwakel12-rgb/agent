@@ -1,0 +1,209 @@
+{
+  "generated_at": "2026-11-28T00:53:25Z",
+  "languages": [
+    "ar",
+    "en-GB",
+    "en-US"
+  ],
+  "results": [
+    {
+      "engine": "piper",
+      "language": "ar",
+      "sentence_index": 0,
+      "ok": true,
+      "latency_s": 1.045,
+      "duration_s": 10.271,
+      "rtf": 0.102,
+      "sample_rate": 22050,
+      "error": "",
+      "limitations": [
+        "piper has no pitch control; pitch guidance ignored",
+        "piper has no emotional conditioning; delivery is neutral"
+      ],
+      "applied": [
+        "length_scale=1.042",
+        "sentence_silence=0.24"
+      ]
+    },
+    {
+      "engine": "piper",
+      "language": "ar",
+      "sentence_index": 1,
+      "ok": true,
+      "latency_s": 1.439,
+      "duration_s": 10.89,
+      "rtf": 0.132,
+      "sample_rate": 22050,
+      "error": "",
+      "limitations": [
+        "piper has no pitch control; pitch guidance ignored",
+        "piper has no emotional conditioning; delivery is neutral"
+      ],
+      "applied": [
+        "length_scale=1.042",
+        "sentence_silence=0.15"
+      ]
+    },
+    {
+      "engine": "piper",
+      "language": "ar",
+      "sentence_index": 2,
+      "ok": true,
+      "latency_s": 0.952,
+      "duration_s": 7.814,
+      "rtf": 0.122,
+      "sample_rate": 22050,
+      "error": "",
+      "limitations": [
+        "piper has no pitch control; pitch guidance ignored",
+        "piper has no emotional conditioning; delivery is neutral"
+      ],
+      "applied": [
+        "length_scale=1.042",
+        "sentence_silence=0.15"
+      ]
+    },
+    {
+      "engine": "piper",
+      "language": "en-GB",
+      "sentence_index": 0,
+      "ok": true,
+      "latency_s": 0.771,
+      "duration_s": 5.583,
+      "rtf": 0.138,
+      "sample_rate": 22050,
+      "error": "",
+      "limitations": [
+        "piper has no pitch control; pitch guidance ignored",
+        "piper has no emotional conditioning; delivery is neutral"
+      ],
+      "applied": [
+        "length_scale=1.042",
+        "sentence_silence=0.30"
+      ]
+    },
+    {
+      "engine": "piper",
+      "language": "en-GB",
+      "sentence_index": 1,
+      "ok": true,
+      "latency_s": 0.895,
+      "duration_s": 4.946,
+      "rtf": 0.181,
+      "sample_rate": 22050,
+      "error": "",
+      "limitations": [
+        "piper has no pitch control; pitch guidance ignored",
+        "piper has no emotional conditioning; delivery is neutral"
+      ],
+      "applied": [
+        "length_scale=1.042",
+        "sentence_silence=0.13"
+      ]
+    },
+    {
+      "engine": "piper",
+      "language": "en-GB",
+      "sentence_index": 2,
+      "ok": true,
+      "latency_s": 0.748,
+      "duration_s": 4.679,
+      "rtf": 0.16,
+      "sample_rate": 22050,
+      "error": "",
+      "limitations": [
+        "piper has no pitch control; pitch guidance ignored",
+        "piper has no emotional conditioning; delivery is neutral"
+      ],
+      "applied": [
+        "length_scale=1.042",
+        "sentence_silence=0.13"
+      ]
+    },
+    {
+      "engine": "piper",
+      "language": "en-US",
+      "sentence_index": 0,
+      "ok": true,
+      "latency_s": 0.709,
+      "duration_s": 4.156,
+      "rtf": 0.171,
+      "sample_rate": 22050,
+      "error": "",
+      "limitations": [
+        "piper has no pitch control; pitch guidance ignored",
+        "piper has no emotional conditioning; delivery is neutral"
+      ],
+      "applied": [
+        "length_scale=1.042",
+        "sentence_silence=0.12"
+      ]
+    },
+    {
+      "engine": "piper",
+      "language": "en-US",
+      "sentence_index": 1,
+      "ok": true,
+      "latency_s": 0.669,
+      "duration_s": 3.425,
+      "rtf": 0.195,
+      "sample_rate": 22050,
+      "error": "",
+      "limitations": [
+        "piper has no pitch control; pitch guidance ignored",
+        "piper has no emotional conditioning; delivery is neutral"
+      ],
+      "applied": [
+        "length_scale=1.042",
+        "sentence_silence=0.00"
+      ]
+    },
+    {
+      "engine": "piper",
+      "language": "en-US",
+      "sentence_index": 2,
+      "ok": true,
+      "latency_s": 0.684,
+      "duration_s": 3.692,
+      "rtf": 0.185,
+      "sample_rate": 22050,
+      "error": "",
+      "limitations": [
+        "piper has no pitch control; pitch guidance ignored",
+        "piper has no emotional conditioning; delivery is neutral"
+      ],
+      "applied": [
+        "length_scale=1.042",
+        "sentence_silence=0.12"
+      ]
+    }
+  ],
+  "summary": {
+    "piper": {
+      "samples": 9,
+      "ok": 9,
+      "languages": [
+        "ar",
+        "en-GB",
+        "en-US"
+      ],
+      "median_latency_s": 0.771,
+      "median_rtf": 0.16,
+      "limitations": [
+        "piper has no emotional conditioning; delivery is neutral",
+        "piper has no pitch control; pitch guidance ignored"
+      ]
+    }
+  },
+  "skipped": {
+    "chatterbox": "not installed: pip install chatterbox-tts (needs torch; multilingual checkpoint for Arabic)",
+    "voxcpm": "not installed: pip install voxcpm (needs torch + model download)",
+    "sherpa-onnx": "not installed: pip install sherpa-onnx, then point it at a model directory",
+    "openvoice": "not installed: pip install git+https://github.com/myshell-ai/OpenVoice",
+    "coqui": "not installed: pip install TTS (coqui-tts fork is maintained)"
+  },
+  "notes": [
+    "Latency and RTF are measured. Naturalness, emotion and pronunciation require human listening.",
+    "An engine absent from 'summary' was not installed; it was not evaluated."
+  ]
+}

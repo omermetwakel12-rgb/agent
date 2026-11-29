@@ -6,3 +6,36 @@ local.properties
 app/src/main/jniLibs/
 app/src/main/assets/runtime/node_modules.zip
 app/src/main/assets/runtime/cacert.pem
+
+# JARVIS backend
+backend/.venv/
+backend/**/__pycache__/
+backend/.pytest_cache/
+backend/bench-out/
+backend/.jarvis-demo/
+backend/.jarvis/
+.jarvis/
+persistent-memory.json
+
+# Cloudflare worker build cache
+cloudflare_worker/.wrangler/
+cloudflare_worker/node_modules/
+*.pyc
+__pycache__/
+
+# Nexus service runtime output (workspace jail + local memory)
+workspace/
+backend/workspace/
+
+# Local voice models and generated audio
+*.onnx
+*.onnx.json
+.toolchain/
+
+# Python packaging
+*.egg-info/
+
+# Signing material never goes in the tree.
+signing.properties
+*.jks
+*.keystore

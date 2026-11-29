@@ -1,0 +1,76 @@
+name: Deploy service
+
+# Redeploys the JARVIS Nexus service on Render after a merge to main, using a
+# Render deploy hook. Nothing here needs a Render API key: a deploy hook is a
+# single URL, stored as the RENDER_DEPLOY_HOOK secret.
+#
+# Setup, once:
+#   1. Render dashboard -> New -> Blueprint -> this repository -> Apply.
+#      render.yaml creates the service and generates JARVIS_API_TOKEN.
+#   2. Render -> the service -> Settings -> Deploy Hook -> copy the URL.
+#   3. GitHub -> Settings -> Secrets and variables -> Actions -> New secret
+#      RENDER_DEPLOY_HOOK = that URL.
+# Without the secret this workflow reports why it skipped and passes, so forks
+# and pull requests never fail.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/jarvis/service/**"
+      - "backend/jarvis/core/**"
+      - "Dockerfile"
+      - "render.yaml"
+      - "requirements.txt"
+      - "Procfile"
+      - ".github/workflows/deploy_service.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-service
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Trigger Render deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the deploy hook
+        id: hook
+        env:
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          if [ -n "$RENDER_DEPLOY_HOOK" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Skipping deploy: RENDER_DEPLOY_HOOK is not set. See the header of this workflow."
+          fi
+
+      - name: Call the deploy hook
+        if: steps.hook.outputs.ready == 'true'
+        env:
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          code=$(curl -sS -o /tmp/hook.out -w '%{http_code}' --max-time 30 -X POST "$RENDER_DEPLOY_HOOK")
+          echo "deploy hook answered $code"
+          if [ "$code" -lt 200 ] || [ "$code" -ge 300 ]; then
+            cat /tmp/hook.out
+            exit 1
+          fi
+
+      - name: Smoke-test the deployed service
+        if: steps.hook.outputs.ready == 'true' && vars.JARVIS_SERVICE_URL != ''
+        env:
+          BASE: ${{ vars.JARVIS_SERVICE_URL }}
+        run: |
+          for _ in $(seq 1 30); do
+            if curl -fsS "$BASE/healthz" > /tmp/health.json; then break; fi
+            sleep 10
+          done
+          cat /tmp/health.json
+          python3 -c "import json; d=json.load(open('/tmp/health.json')); assert d['ok'] is True; print('healthz ok, auth =', d['auth'])"

@@ -32,12 +32,18 @@ import kotlin.concurrent.thread
 class Dictation(
     private val apiKey: String,
     private val vocabulary: List<String> = emptyList(),
+    /** Language hints for the recogniser; JARVIS sets Arabic + English here. Empty = let the model decide. */
+    private val languageCodes: List<String> = listOf("en-ZA", "zu-ZA"),
     private val onText: (String) -> Unit,
     private val onEnd: (error: String?) -> Unit,
+    /** Live loudness of what the microphone hears, 0..1, ~10 times a second. For the orb. */
+    private val onLevel: (Float) -> Unit = {},
 ) {
     private val http = OkHttpClient.Builder().readTimeout(0, TimeUnit.MILLISECONDS).pingInterval(20, TimeUnit.SECONDS).build()
     private var ws: WebSocket? = null
     private var rec: AudioRecord? = null
+    // One envelope per recording session, touched only by the capture thread.
+    private var envelope: AudioEnvelope? = null
     private val running = AtomicBoolean(false)
     private val ready = AtomicBoolean(false)
     private val ended = AtomicBoolean(false)
@@ -80,8 +86,8 @@ class Dictation(
     private fun setup(): JSONObject {
         val tr = JSONObject()
         if (hints) {
-            // English as spoken here, with isiZulu mixed through it. Both are listed so the model does not have to guess one.
-            tr.put("languageCodes", JSONArray().put("en-ZA").put("zu-ZA"))
+            // Every hint is listed so the model does not have to guess which language was spoken.
+            tr.put("languageCodes", JSONArray(languageCodes))
             if (vocabulary.isNotEmpty()) tr.put("customVocabulary", JSONArray(vocabulary.take(100)))
         } else tr.put("languageCodes", JSONArray())
         return JSONObject().put("setup", JSONObject()
@@ -106,6 +112,19 @@ class Dictation(
         } catch (e: Exception) { Log.w(TAG, "bad frame: ${e.message}") }
     }
 
+    /** RMS of one PCM16 little-endian buffer, lifted into a 0..1 envelope: speech lives around 0.02-0.2 of full scale. */
+    private fun levelOf(buf: ByteArray, n: Int): Float {
+        var sum = 0.0
+        var i = 0
+        while (i + 1 < n) {
+            val sample = ((buf[i + 1].toInt() shl 8) or (buf[i].toInt() and 0xFF)).toShort().toInt()
+            sum += sample.toDouble() * sample
+            i += 2
+        }
+        val samples = (n / 2).coerceAtLeast(1)
+        return (kotlin.math.sqrt(sum / samples) / 32768.0 * 6.0).toFloat().coerceIn(0f, 1f)
+    }
+
     private fun push() { onText((committed.toString() + (if (interim.isNotEmpty() && committed.isNotEmpty() && !interim.first().isWhitespace()) " " else "") + interim).trim()) }
 
     private fun startMic() {
@@ -116,11 +135,15 @@ class Dictation(
             val r = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(min, RATE / 5 * 2))
             if (r.state != AudioRecord.STATE_INITIALIZED) { end("microphone unavailable"); return }
             rec = r; r.startRecording()
+            val shape = AudioEnvelope.forMicrophone().also { envelope = it }
             thread(name = "aos-dictate", isDaemon = true) {
                 val buf = ByteArray(3200) // 100 ms
                 while (running.get() && !finishing) {
                     val n = r.read(buf, 0, buf.size)
                     if (n <= 0) continue
+                    // The same buffer that goes to the recogniser also drives the orb: one
+                    // recording session, no second listener.
+                    onLevel(shape.push(levelOf(buf, n)))
                     val msg = JSONObject().put("realtimeInput", JSONObject().put("audio",
                         JSONObject().put("data", Base64.encodeToString(buf.copyOf(n), Base64.NO_WRAP)).put("mimeType", "audio/pcm;rate=$RATE")))
                     ws?.send(msg.toString())
@@ -133,6 +156,8 @@ class Dictation(
     fun finish() {
         if (!running.get() || finishing) return
         finishing = true
+        envelope?.reset(); envelope = null
+        onLevel(0f)
         runCatching { rec?.stop(); rec?.release() }; rec = null
         runCatching { ws?.send(JSONObject().put("realtimeInput", JSONObject().put("audioStreamEnd", true)).toString()) }
         // Don't wait forever for a turn-complete that may never come.
@@ -150,6 +175,10 @@ class Dictation(
 
     private fun close() {
         running.set(false); ready.set(false)
+        // A stream that dies mid-sentence must not leave the orb lit: whatever ended the
+        // session, the microphone is now silent.
+        envelope?.reset(); envelope = null
+        onLevel(0f)
         runCatching { rec?.stop(); rec?.release() }; rec = null
         runCatching { ws?.close(1000, "done") }; ws = null
     }

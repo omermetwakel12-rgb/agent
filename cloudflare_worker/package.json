@@ -1,0 +1,11 @@
+{
+  "name": "jarvis-edge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Cloudflare Worker gateway for JARVIS memory and graph state",
+  "scripts": {
+    "check": "node --check src/index.js",
+    "test": "node --test test/*.test.mjs"
+  }
+}

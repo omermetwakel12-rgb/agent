@@ -147,7 +147,14 @@ class MachinesTest {
             .put("command", "echo step one\nsleep 1\necho done in \$(pwd)"), ctx)
         assertTrue(started, started.startsWith("Started"))
         var status = ""
-        repeat(20) { status = MachineJobStatusTool(svc).run(JSONObject().put("machine", "Lab box").put("label", label), ctx); if (status.startsWith("FINISHED")) return@repeat; Thread.sleep(500) }
+        // Wait for the job rather than racing it: the poll loop used to give up after 10 s, so a loaded
+        // machine turned a correct job into a failing test.
+        val deadline = System.currentTimeMillis() + 60_000
+        while (System.currentTimeMillis() < deadline) {
+            status = MachineJobStatusTool(svc).run(JSONObject().put("machine", "Lab box").put("label", label), ctx)
+            if (status.startsWith("FINISHED")) break
+            Thread.sleep(200)
+        }
         assertTrue(status, status.startsWith("FINISHED")); assertTrue(status, status.contains("done in ${tmp.absolutePath}")); assertTrue(status, status.contains("[exit 0]"))
         File(System.getProperty("user.home"), ".agent-jobs").listFiles { f -> f.name.startsWith(label) }?.forEach { it.delete() }
         Unit

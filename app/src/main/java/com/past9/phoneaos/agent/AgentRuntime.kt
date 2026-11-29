@@ -345,6 +345,7 @@ class AgentRuntime(
             ScheduleListTool(db.triggers()),
             com.past9.phoneaos.tools.WakeScheduleTool(context), com.past9.phoneaos.tools.WakeListTool(context), com.past9.phoneaos.tools.WakeCancelTool(context), com.past9.phoneaos.tools.QuietHoursTool(context),
             AskUserTool(), NotifyTool(), VoiceNoteTool(context, settings, db.chat()),
+            com.past9.phoneaos.jarvis.JarvisSpeakTool(context, settings),
             com.past9.phoneaos.tools.ReportTool(context) { item -> db.chat().insert(item.copy(meta = JSONObject(item.meta).apply { replyMeta(turn, this) }.toString())) },
             DelegateTool { task, label, model, profile, batch, pinned -> startHelper(task, label, model, profile, batch, pinned, turn) },
             HelperSteerTool { id, message, restart -> steerHelper(id, message, restart) },

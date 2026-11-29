@@ -1,0 +1,133 @@
+name: Dependabot auto-merge
+
+# Dependabot PRs run CI with a read-only token, so the merge cannot happen in that run.
+# This workflow is triggered by CI finishing instead. It runs in the base repository with
+# write permissions, and it never checks out or executes anything from the pull request:
+# the only things it reads are API metadata. That is the reason it is safe to hold a write
+# token here - a malicious dependency cannot reach it.
+#
+# It merges only when all of these hold:
+#   - the PR author is Dependabot and the branch is a dependabot/* branch
+#   - the triggering run was a pull_request run that concluded successfully
+#   - every check on the commit the PR still points at finished green, and there is at
+#     least one (an empty rollup is not evidence of passing tests)
+#   - the PR is not a draft and does not carry the do-not-merge label
+# Anything else leaves the PR alone; the next CI run decides again.
+
+on:
+  workflow_run:
+    # "*" rather than a workflow name. This repository's CI has been called both "CI" (this
+    # branch) and "Android Build and Tests" (still what main carries), and a hard-coded name
+    # is the one thing here that can silently stop matching, leaving the workflow looking
+    # healthy while it never fires. Any completed run may wake this up; the real gate is the
+    # pull request's own check rollup below, which does not care what a workflow is called.
+    # The key itself is required by the schema - actionlint rejects workflow_run without it.
+    workflows: ["*"]
+    types: [completed]
+
+permissions:
+  contents: write # merge and delete the merged branch
+  pull-requests: write # merge the pull request
+  checks: read # statusCheckRollup reads check runs
+  statuses: read # ...and older commit statuses
+
+concurrency:
+  group: dependabot-automerge-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    name: Merge green Dependabot PR
+    if: |
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      startsWith(github.event.workflow_run.head_branch, 'dependabot/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Merge when the tested commit is the open commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+
+          # gh pr list --head resolves the branch itself; a raw pulls?head=owner:branch
+          # query returns nothing when the owner contains a slash, which would make this
+          # workflow a silent no-op.
+          pr=$(gh pr list --repo "$REPO" --state open --head "$BRANCH" --limit 5 --json number --jq '.[0].number // empty')
+          if [ -z "$pr" ]; then
+            echo "No open pull request for $BRANCH - nothing to merge."
+            exit 0
+          fi
+
+          view=$(gh pr view "$pr" --repo "$REPO" --json author,headRefOid,isDraft,isCrossRepository,labels,mergeable,statusCheckRollup)
+          author=$(echo "$view" | jq -r '.author.login')
+          head=$(echo "$view" | jq -r '.headRefOid')
+          draft=$(echo "$view" | jq -r '.isDraft')
+          fork=$(echo "$view" | jq -r '.isCrossRepository')
+          mergeable=$(echo "$view" | jq -r '.mergeable')
+
+          case "$author" in
+            "dependabot[bot]"|"app/dependabot") ;;
+            *) echo "PR #$pr was opened by '$author', not Dependabot. Skipping."; exit 0 ;;
+          esac
+          if [ "$fork" != "false" ]; then
+            echo "PR #$pr comes from a fork. Skipping."; exit 0
+          fi
+          if [ "$draft" != "false" ]; then
+            echo "PR #$pr is a draft. Skipping."; exit 0
+          fi
+          if echo "$view" | jq -e '.labels[].name | select(. == "do-not-merge")' >/dev/null; then
+            echo "PR #$pr is labelled do-not-merge. Skipping."; exit 0
+          fi
+          if [ "$head" != "$SHA" ]; then
+            echo "PR #$pr is at $head but CI tested $SHA; a newer run will decide."
+            exit 0
+          fi
+
+          # No checks at all means CI has not reported yet: never merge on absence of
+          # evidence.
+          total=$(echo "$view" | jq -r '.statusCheckRollup | length')
+          if [ "$total" = "0" ]; then
+            echo "PR #$pr has no checks reported yet; waiting for CI."
+            exit 0
+          fi
+
+          # Sort the checks on this commit into three buckets: hard failures (red, worth
+          # failing this job for), still running, and anything else that is not green.
+          # Check runs report a conclusion, older commit statuses report a state.
+          read -r bad running greenish <<<"$(echo "$view" | jq -r '
+            [.statusCheckRollup[] | (.conclusion // .state // "PENDING")] as $results
+            | ([$results[] | select(. == "FAILURE" or . == "ERROR" or . == "TIMED_OUT"
+                 or . == "CANCELLED" or . == "ACTION_REQUIRED" or . == "STARTUP_FAILURE")] | length) as $bad
+            | ([.statusCheckRollup[] | select(((.status // "") != "" and .status != "COMPLETED")
+                 or (.state // "") == "PENDING")] | length) as $running
+            | ([$results[] | select(. != "SUCCESS" and . != "NEUTRAL" and . != "SKIPPED" and . != "PENDING"
+                 and . != "FAILURE" and . != "ERROR" and . != "TIMED_OUT" and . != "CANCELLED"
+                 and . != "ACTION_REQUIRED" and . != "STARTUP_FAILURE")] | length) as $other
+            | "\($bad) \($running) \($other)"')"
+
+          if [ "$bad" != "0" ]; then
+            echo "PR #$pr has failing checks:"
+            echo "$view" | jq -r '.statusCheckRollup[] | (.conclusion // .state // "PENDING") as $c
+              | select($c == "FAILURE" or $c == "ERROR" or $c == "TIMED_OUT" or $c == "CANCELLED"
+                  or $c == "ACTION_REQUIRED" or $c == "STARTUP_FAILURE")
+              | "  \(.name // .context): \($c)"'
+            exit 1
+          fi
+
+          if [ "$running" != "0" ] || [ "$greenish" != "0" ]; then
+            echo "PR #$pr is not finished green ($running running, $greenish unsettled); leaving it for the next run."
+            exit 0
+          fi
+
+          if [ "$mergeable" != "MERGEABLE" ]; then
+            echo "PR #$pr is not mergeable ($mergeable); leaving it alone."
+            exit 0
+          fi
+
+          echo "PR #$pr passed every check at $SHA; merging."
+          gh pr merge "$pr" --repo "$REPO" --squash --delete-branch

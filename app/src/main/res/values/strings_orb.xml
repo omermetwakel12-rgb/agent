@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="orb_open">Open the orb</string>
+    <string name="orb_close">Leave the orb</string>
+    <string name="orb_start_listening">Start listening</string>
+    <string name="orb_stop_listening">Stop listening</string>
+    <string name="orb_stop_speaking">Stop speaking</string>
+    <string name="orb_target">JARVIS orb</string>
+    <string name="orb_detail_idle">Tap the orb to speak</string>
+    <string name="orb_detail_listening">Tap to stop listening</string>
+    <string name="orb_detail_speaking">Tap stop to silence me</string>
+</resources>

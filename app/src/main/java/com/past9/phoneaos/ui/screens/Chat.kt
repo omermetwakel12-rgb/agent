@@ -100,6 +100,8 @@ data class ChatActions(
     val onStopSpeaking: (() -> Unit)? = null,
     /** Open a report (its file path) in the full-screen reader. */
     val onReport: (String) -> Unit = {},
+    /** Open the full-screen orb. Null: the entry point is hidden. */
+    val onOrb: (() -> Unit)? = null,
 )
 
 /**
@@ -371,6 +373,7 @@ private fun ChatTopBar(agentName: String, status: AgentStatus, browserLive: Bool
             }
             if (actions.onStopSpeaking != null) FilledTonalIconButton(onClick = actions.onStopSpeaking) { Icon(Icons.Rounded.VolumeOff, stringResource(R.string.chat_stop_reading_aloud)) }
             if (actions.onCall != null) IconButton(onClick = actions.onCall) { Icon(Icons.Rounded.Call, stringResource(R.string.chat_call_your_agent)) }
+            actions.onOrb?.let { orb -> OrbEntry(orb, tint = MaterialTheme.colorScheme.primary) }
             AnimatedVisibility(browserLive, enter = scaleIn(spring(0.6f, 800f)) + fadeIn(), exit = scaleOut() + fadeOut()) {
                 FilledTonalIconButton(onClick = actions.onBrowser) { Icon(Icons.Rounded.Language, stringResource(R.string.chat_watch_browser)) }
             }

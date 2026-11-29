@@ -1,0 +1,231 @@
+{
+  "generated_at": "2026-11-28T06:07:26Z",
+  "languages": [
+    "ar",
+    "en-GB",
+    "en-US"
+  ],
+  "results": [
+    {
+      "engine": "chatterbox",
+      "language": "ar",
+      "sentence_index": 0,
+      "ok": true,
+      "latency_s": 71.268,
+      "duration_s": 6.0,
+      "rtf": 11.878,
+      "sample_rate": 24000,
+      "error": "",
+      "limitations": [
+        "chatterbox accent comes from reference audio; without one, en-GB and en-US share a base voice",
+        "chatterbox exposes no speed or pitch controls; those fields were ignored",
+        "CPU generation is far slower than real time (see docs/jarvis/benchmark.md)"
+      ],
+      "applied": [
+        "exaggeration=0.500",
+        "cfg_weight=0.500",
+        "temperature=0.625",
+        "language_id=ar"
+      ]
+    },
+    {
+      "engine": "chatterbox",
+      "language": "ar",
+      "sentence_index": 1,
+      "ok": true,
+      "latency_s": 55.938,
+      "duration_s": 6.2,
+      "rtf": 9.022,
+      "sample_rate": 24000,
+      "error": "",
+      "limitations": [
+        "chatterbox accent comes from reference audio; without one, en-GB and en-US share a base voice",
+        "chatterbox exposes no speed or pitch controls; those fields were ignored",
+        "CPU generation is far slower than real time (see docs/jarvis/benchmark.md)"
+      ],
+      "applied": [
+        "exaggeration=0.500",
+        "cfg_weight=0.500",
+        "temperature=0.625",
+        "language_id=ar"
+      ]
+    },
+    {
+      "engine": "chatterbox",
+      "language": "ar",
+      "sentence_index": 2,
+      "ok": true,
+      "latency_s": 42.616,
+      "duration_s": 4.12,
+      "rtf": 10.344,
+      "sample_rate": 24000,
+      "error": "",
+      "limitations": [
+        "chatterbox accent comes from reference audio; without one, en-GB and en-US share a base voice",
+        "chatterbox exposes no speed or pitch controls; those fields were ignored",
+        "CPU generation is far slower than real time (see docs/jarvis/benchmark.md)"
+      ],
+      "applied": [
+        "exaggeration=0.500",
+        "cfg_weight=0.500",
+        "temperature=0.625",
+        "language_id=ar"
+      ]
+    },
+    {
+      "engine": "chatterbox",
+      "language": "en-GB",
+      "sentence_index": 0,
+      "ok": true,
+      "latency_s": 35.745,
+      "duration_s": 3.64,
+      "rtf": 9.82,
+      "sample_rate": 24000,
+      "error": "",
+      "limitations": [
+        "chatterbox accent comes from reference audio; without one, en-GB and en-US share a base voice",
+        "chatterbox exposes no speed or pitch controls; those fields were ignored",
+        "CPU generation is far slower than real time (see docs/jarvis/benchmark.md)"
+      ],
+      "applied": [
+        "exaggeration=0.500",
+        "cfg_weight=0.500",
+        "temperature=0.625",
+        "language_id=en"
+      ]
+    },
+    {
+      "engine": "chatterbox",
+      "language": "en-GB",
+      "sentence_index": 1,
+      "ok": true,
+      "latency_s": 36.417,
+      "duration_s": 3.64,
+      "rtf": 10.005,
+      "sample_rate": 24000,
+      "error": "",
+      "limitations": [
+        "chatterbox accent comes from reference audio; without one, en-GB and en-US share a base voice",
+        "chatterbox exposes no speed or pitch controls; those fields were ignored",
+        "CPU generation is far slower than real time (see docs/jarvis/benchmark.md)"
+      ],
+      "applied": [
+        "exaggeration=0.500",
+        "cfg_weight=0.500",
+        "temperature=0.625",
+        "language_id=en"
+      ]
+    },
+    {
+      "engine": "chatterbox",
+      "language": "en-GB",
+      "sentence_index": 2,
+      "ok": true,
+      "latency_s": 57.2,
+      "duration_s": 4.36,
+      "rtf": 13.119,
+      "sample_rate": 24000,
+      "error": "",
+      "limitations": [
+        "chatterbox accent comes from reference audio; without one, en-GB and en-US share a base voice",
+        "chatterbox exposes no speed or pitch controls; those fields were ignored",
+        "CPU generation is far slower than real time (see docs/jarvis/benchmark.md)"
+      ],
+      "applied": [
+        "exaggeration=0.500",
+        "cfg_weight=0.500",
+        "temperature=0.625",
+        "language_id=en"
+      ]
+    },
+    {
+      "engine": "chatterbox",
+      "language": "en-US",
+      "sentence_index": 0,
+      "ok": true,
+      "latency_s": 53.099,
+      "duration_s": 3.4,
+      "rtf": 15.617,
+      "sample_rate": 24000,
+      "error": "",
+      "limitations": [
+        "chatterbox accent comes from reference audio; without one, en-GB and en-US share a base voice",
+        "chatterbox exposes no speed or pitch controls; those fields were ignored",
+        "CPU generation is far slower than real time (see docs/jarvis/benchmark.md)"
+      ],
+      "applied": [
+        "exaggeration=0.500",
+        "cfg_weight=0.500",
+        "temperature=0.625",
+        "language_id=en"
+      ]
+    },
+    {
+      "engine": "chatterbox",
+      "language": "en-US",
+      "sentence_index": 1,
+      "ok": true,
+      "latency_s": 37.004,
+      "duration_s": 3.28,
+      "rtf": 11.282,
+      "sample_rate": 24000,
+      "error": "",
+      "limitations": [
+        "chatterbox accent comes from reference audio; without one, en-GB and en-US share a base voice",
+        "chatterbox exposes no speed or pitch controls; those fields were ignored",
+        "CPU generation is far slower than real time (see docs/jarvis/benchmark.md)"
+      ],
+      "applied": [
+        "exaggeration=0.500",
+        "cfg_weight=0.500",
+        "temperature=0.625",
+        "language_id=en"
+      ]
+    },
+    {
+      "engine": "chatterbox",
+      "language": "en-US",
+      "sentence_index": 2,
+      "ok": true,
+      "latency_s": 48.706,
+      "duration_s": 4.08,
+      "rtf": 11.938,
+      "sample_rate": 24000,
+      "error": "",
+      "limitations": [
+        "chatterbox accent comes from reference audio; without one, en-GB and en-US share a base voice",
+        "chatterbox exposes no speed or pitch controls; those fields were ignored",
+        "CPU generation is far slower than real time (see docs/jarvis/benchmark.md)"
+      ],
+      "applied": [
+        "exaggeration=0.500",
+        "cfg_weight=0.500",
+        "temperature=0.625",
+        "language_id=en"
+      ]
+    }
+  ],
+  "summary": {
+    "chatterbox": {
+      "samples": 9,
+      "ok": 9,
+      "languages": [
+        "ar",
+        "en-GB",
+        "en-US"
+      ],
+      "median_latency_s": 48.706,
+      "median_rtf": 11.282,
+      "limitations": [
+        "CPU generation is far slower than real time (see docs/jarvis/benchmark.md)",
+        "chatterbox accent comes from reference audio; without one, en-GB and en-US share a base voice",
+        "chatterbox exposes no speed or pitch controls; those fields were ignored"
+      ]
+    }
+  },
+  "skipped": {},
+  "notes": [
+    "Latency and RTF are measured. Naturalness, emotion and pronunciation require human listening.",
+    "An engine absent from 'summary' was not installed; it was not evaluated."
+  ]
+}
