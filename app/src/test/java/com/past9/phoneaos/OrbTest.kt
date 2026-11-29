@@ -1,6 +1,9 @@
 package com.past9.phoneaos
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -11,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import com.past9.phoneaos.jarvis.EmotionalOrb
 import com.past9.phoneaos.jarvis.OperationalState
 import com.past9.phoneaos.jarvis.OrbPhysics
+import com.past9.phoneaos.jarvis.OrbMood
 import com.past9.phoneaos.jarvis.OrbQuality
 import com.past9.phoneaos.jarvis.orbStateFor
 import com.past9.phoneaos.ui.screens.OrbScreen
@@ -88,12 +92,86 @@ class OrbTest {
     }
 
     @Test
+    fun `each of the four moods draws`() {
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            AppTheme(dark = true) {
+                Column { OrbMood.entries.forEach { EmotionalOrb(state = OperationalState.STANDBY, mood = it, size = 40.dp, quality = OrbQuality.PERFORMANCE) } }
+            }
+        }
+        rule.mainClock.advanceTimeBy(1600)
+        rule.waitForIdle()
+    }
+
+    @Test
+    fun `a state change mid-flight keeps the orb drawing`() {
+        var mood by mutableStateOf(OrbMood.IDLE)
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            AppTheme(dark = true) { EmotionalOrb(state = OperationalState.STANDBY, mood = mood, size = 80.dp, quality = OrbQuality.PERFORMANCE) }
+        }
+        rule.mainClock.advanceTimeBy(500)
+        mood = OrbMood.LISTENING
+        rule.mainClock.advanceTimeBy(400)
+        mood = OrbMood.THINKING
+        rule.mainClock.advanceTimeBy(400)
+        mood = OrbMood.SPEAKING
+        rule.mainClock.advanceTimeBy(900)
+        rule.waitForIdle()
+    }
+
+    @Test
     fun `listening beats speaking beats working beats standby`() {
         assertEquals(OperationalState.LISTENING, orbStateFor(dictating = true, speaking = true, working = true, helpers = 2))
         assertEquals(OperationalState.SPEAKING, orbStateFor(dictating = false, speaking = true, working = true, helpers = 2))
         assertEquals(OperationalState.EXECUTING, orbStateFor(dictating = false, speaking = false, working = true, helpers = 2))
         assertEquals(OperationalState.THINKING, orbStateFor(dictating = false, speaking = false, working = true, helpers = 0))
         assertEquals(OperationalState.STANDBY, orbStateFor(dictating = false, speaking = false, working = false, helpers = 0))
+    }
+}
+
+/** The four animation states: what each means, and that they stay distinguishable. */
+class OrbMoodTest {
+    @Test
+    fun `all fifteen operational states fold onto four moods`() {
+        val moods = OperationalState.entries.map { OrbMood.of(it) }.toSet()
+        assertEquals(4, moods.size)
+        assertEquals(OperationalState.entries.size, OperationalState.entries.count { OrbMood.of(it) in moods })
+    }
+
+    @Test
+    fun `the four states read differently`() {
+        // Listening leans in: bigger and brighter than idle.
+        assertTrue(OrbMood.LISTENING.energy > OrbMood.IDLE.energy)
+        assertTrue(OrbMood.LISTENING.motes > OrbMood.IDLE.motes)
+        // Thinking moves inside, not outside: fastest circulation, quieter ripples.
+        assertTrue(OrbMood.THINKING.circulation > OrbMood.LISTENING.circulation)
+        assertTrue(OrbMood.THINKING.circulation > OrbMood.SPEAKING.circulation)
+        assertTrue(OrbMood.THINKING.rippleRate < OrbMood.LISTENING.rippleRate)
+        // Speaking is the most expressive: strongest brightness variation and breathing.
+        assertTrue(OrbMood.SPEAKING.shimmer > OrbMood.THINKING.shimmer)
+        assertTrue(OrbMood.SPEAKING.breath > OrbMood.IDLE.breath)
+        assertTrue(OrbMood.SPEAKING.energy > OrbMood.LISTENING.energy)
+    }
+
+    @Test
+    fun `the app signals choose the state`() {
+        assertEquals(OrbMood.LISTENING, OrbMood.forSignals(dictating = true, speaking = false, working = false, helpers = 0))
+        assertEquals(OrbMood.SPEAKING, OrbMood.forSignals(dictating = false, speaking = true, working = false, helpers = 0))
+        assertEquals(OrbMood.THINKING, OrbMood.forSignals(dictating = false, speaking = false, working = true, helpers = 0))
+        assertEquals(OrbMood.IDLE, OrbMood.forSignals(dictating = false, speaking = false, working = false, helpers = 0))
+    }
+
+    @Test
+    fun `every mood stays inside the physical limits`() {
+        for (mood in OrbMood.entries) {
+            assertTrue("energy ${mood.energy}", mood.energy in 0f..1f)
+            assertTrue("breath ${mood.breath}", mood.breath in 0f..0.2f)
+            assertTrue("circulation ${mood.circulation}", mood.circulation in 0f..1f)
+            assertTrue("ripple ${mood.rippleRate}", mood.rippleRate > 0f)
+            assertTrue("shimmer ${mood.shimmer}", mood.shimmer in 0f..1f)
+            assertTrue("motes ${mood.motes}", mood.motes in 0f..1f)
+        }
     }
 }
 
@@ -120,6 +198,24 @@ class OrbPhysicsTest {
         val quiet = OrbPhysics.ripple(0.5f, 0, 3, 0f)
         val loud = OrbPhysics.ripple(0.5f, 0, 3, 1f)
         assertTrue("loud ring should be ahead: $quiet vs $loud", loud > quiet)
+    }
+
+    @Test
+    fun `breathing and brightness stay bounded and follow their inputs`() {
+        assertEquals(1f, OrbPhysics.breathing(depth = 0f, phase = 1f), 0.0001f)
+        for (depth in listOf(0.02f, 0.06f)) {
+            val up = OrbPhysics.breathing(depth, phase = 1f)
+            val down = OrbPhysics.breathing(depth, phase = -1f)
+            assertTrue("breath should stay near 1: $up / $down", up in 0.85f..1.15f && down in 0.85f..1.15f)
+            assertTrue("breathing should rise then fall: $up / $down", up > down)
+        }
+        assertTrue(OrbPhysics.brightness(0.30f, 1f) > OrbPhysics.brightness(0.05f, 1f))
+        for (shimmer in listOf(0f, 0.5f, 1f)) {
+            for (phase in listOf(-1f, 0f, 1f)) {
+                val b = OrbPhysics.brightness(shimmer, phase)
+                assertTrue("brightness out of range: $b", b in 0.72f..1.28f)
+            }
+        }
     }
 
     @Test

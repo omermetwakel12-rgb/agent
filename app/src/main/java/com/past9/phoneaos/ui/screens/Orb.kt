@@ -57,6 +57,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import com.past9.phoneaos.R
 import com.past9.phoneaos.jarvis.EmotionalOrb
 import com.past9.phoneaos.jarvis.OperationalState
+import com.past9.phoneaos.jarvis.OrbMood
 import com.past9.phoneaos.jarvis.OrbQuality
 
 /**
@@ -76,6 +77,8 @@ fun OrbScreen(
     low: Float = 0f,
     mid: Float = 0f,
     high: Float = 0f,
+    /** The animation state; by default the one this operational state means. */
+    mood: OrbMood = OrbMood.of(state),
     onClose: () -> Unit,
     onMic: () -> Unit,
     onStop: (() -> Unit)? = null,
@@ -134,7 +137,7 @@ fun OrbScreen(
                     onMic = onMic,
                     onLongPress = onClose,
                 ) {
-                    EmotionalOrb(state = state, amplitude = level, size = orbSide, low = low, mid = mid, high = high, quality = quality)
+                    EmotionalOrb(state = state, amplitude = level, size = orbSide, low = low, mid = mid, high = high, quality = quality, mood = mood)
                 }
                 Spacer(Modifier.height(44.dp))
                 Text(
