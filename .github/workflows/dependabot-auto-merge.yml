@@ -8,18 +8,21 @@ name: Dependabot auto-merge
 #
 # It merges only when all of these hold:
 #   - the PR author is Dependabot and the branch is a dependabot/* branch
-#   - CI concluded successfully for exactly the head commit the PR still points at
-#   - every other check on that commit finished green (none failing, none still running)
+#   - the triggering run was a pull_request run that concluded successfully
+#   - every check on the commit the PR still points at finished green, and there is at
+#     least one (an empty rollup is not evidence of passing tests)
 #   - the PR is not a draft and does not carry the do-not-merge label
 # Anything else leaves the PR alone; the next CI run decides again.
 
 on:
   workflow_run:
-    # "CI" is this file's name on the branch; main still carries the older name until the
-    # pending backend/JARVIS pull request lands, and a Dependabot PR branched off main runs
-    # whichever name main has. Both are listed so the merge is not a no-op in between; the
-    # job guards below keep it to Dependabot PRs with every check green either way.
-    workflows: ["CI", "Android Build and Tests"]
+    # "*" rather than a workflow name. This repository's CI has been called both "CI" (this
+    # branch) and "Android Build and Tests" (still what main carries), and a hard-coded name
+    # is the one thing here that can silently stop matching, leaving the workflow looking
+    # healthy while it never fires. Any completed run may wake this up; the real gate is the
+    # pull request's own check rollup below, which does not care what a workflow is called.
+    # The key itself is required by the schema - actionlint rejects workflow_run without it.
+    workflows: ["*"]
     types: [completed]
 
 permissions:
@@ -82,6 +85,14 @@ jobs:
           fi
           if [ "$head" != "$SHA" ]; then
             echo "PR #$pr is at $head but CI tested $SHA; a newer run will decide."
+            exit 0
+          fi
+
+          # No checks at all means CI has not reported yet: never merge on absence of
+          # evidence.
+          total=$(echo "$view" | jq -r '.statusCheckRollup | length')
+          if [ "$total" = "0" ]; then
+            echo "PR #$pr has no checks reported yet; waiting for CI."
             exit 0
           fi
 
