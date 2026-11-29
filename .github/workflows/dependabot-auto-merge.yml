@@ -15,7 +15,11 @@ name: Dependabot auto-merge
 
 on:
   workflow_run:
-    workflows: ["CI"]
+    # "CI" is this file's name on the branch; main still carries the older name until the
+    # pending backend/JARVIS pull request lands, and a Dependabot PR branched off main runs
+    # whichever name main has. Both are listed so the merge is not a no-op in between; the
+    # job guards below keep it to Dependabot PRs with every check green either way.
+    workflows: ["CI", "Android Build and Tests"]
     types: [completed]
 
 permissions:
