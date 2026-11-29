@@ -36,12 +36,6 @@ import kotlin.math.sin
  * `pulse` is the state's breathing factor, around 1.
  */
 internal object OrbPhysics {
-    /** Smoothed audio level: fast attack, slower release, so ripples swell quickly and settle gently. */
-    fun envelope(previous: Float, target: Float): Float {
-        val rate = if (target > previous) 0.55f else 0.12f
-        return (previous + (target - previous) * rate).coerceIn(0f, 1f)
-    }
-
     /** Core radius as a fraction of the square the orb is drawn in. */
     fun coreFraction(energy: Float, level: Float, pulse: Float): Float =
         (0.30f + 0.15f * energy.coerceIn(0f, 1f) + 0.09f * level.coerceIn(0f, 1f))

@@ -112,15 +112,6 @@ class OrbPhysicsTest {
     }
 
     @Test
-    fun `the envelope attacks faster than it releases`() {
-        val attack = OrbPhysics.envelope(previous = 0f, target = 1f)
-        val release = OrbPhysics.envelope(previous = 1f, target = 0f)
-        assertTrue("attack $attack should outrun release ${1f - release}", 1f - release < attack)
-        assertEquals(0f, OrbPhysics.envelope(0f, 0f), 0.0001f)
-        assertEquals(1f, OrbPhysics.envelope(1f, 1f), 0.0001f)
-    }
-
-    @Test
     fun `ripples sweep zero to one and louder rings travel further`() {
         for (i in 0 until 3) for (step in 0..10) {
             val f = OrbPhysics.ripple(step / 10f, i, 3, 0.5f)
