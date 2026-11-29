@@ -36,6 +36,8 @@ class Dictation(
     private val languageCodes: List<String> = listOf("en-ZA", "zu-ZA"),
     private val onText: (String) -> Unit,
     private val onEnd: (error: String?) -> Unit,
+    /** Live loudness of what the microphone hears, 0..1, ~10 times a second. For the orb. */
+    private val onLevel: (Float) -> Unit = {},
 ) {
     private val http = OkHttpClient.Builder().readTimeout(0, TimeUnit.MILLISECONDS).pingInterval(20, TimeUnit.SECONDS).build()
     private var ws: WebSocket? = null
@@ -108,6 +110,19 @@ class Dictation(
         } catch (e: Exception) { Log.w(TAG, "bad frame: ${e.message}") }
     }
 
+    /** RMS of one PCM16 little-endian buffer, lifted into a 0..1 envelope: speech lives around 0.02-0.2 of full scale. */
+    private fun levelOf(buf: ByteArray, n: Int): Float {
+        var sum = 0.0
+        var i = 0
+        while (i + 1 < n) {
+            val sample = ((buf[i + 1].toInt() shl 8) or (buf[i].toInt() and 0xFF)).toShort().toInt()
+            sum += sample.toDouble() * sample
+            i += 2
+        }
+        val samples = (n / 2).coerceAtLeast(1)
+        return (kotlin.math.sqrt(sum / samples) / 32768.0 * 6.0).toFloat().coerceIn(0f, 1f)
+    }
+
     private fun push() { onText((committed.toString() + (if (interim.isNotEmpty() && committed.isNotEmpty() && !interim.first().isWhitespace()) " " else "") + interim).trim()) }
 
     private fun startMic() {
@@ -123,6 +138,7 @@ class Dictation(
                 while (running.get() && !finishing) {
                     val n = r.read(buf, 0, buf.size)
                     if (n <= 0) continue
+                    onLevel(levelOf(buf, n))
                     val msg = JSONObject().put("realtimeInput", JSONObject().put("audio",
                         JSONObject().put("data", Base64.encodeToString(buf.copyOf(n), Base64.NO_WRAP)).put("mimeType", "audio/pcm;rate=$RATE")))
                     ws?.send(msg.toString())
@@ -135,6 +151,7 @@ class Dictation(
     fun finish() {
         if (!running.get() || finishing) return
         finishing = true
+        onLevel(0f)
         runCatching { rec?.stop(); rec?.release() }; rec = null
         runCatching { ws?.send(JSONObject().put("realtimeInput", JSONObject().put("audioStreamEnd", true)).toString()) }
         // Don't wait forever for a turn-complete that may never come.

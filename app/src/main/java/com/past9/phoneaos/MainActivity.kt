@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.*
 import androidx.compose.runtime.mutableStateMapOf
@@ -219,6 +220,8 @@ class MainActivity : ComponentActivity() {
         val preparingBrief by com.past9.phoneaos.triggers.Overnight.working.collectAsStateWithLifecycle()
         LaunchedEffect(morningNow) { if (morningNow && route != "chat") nav.navigate("chat") { launchSingleTop = true } }
         val speakingNow by g.speaking.collectAsStateWithLifecycle()
+        // Real playback analysis of the voice JARVIS is producing (silent when nothing plays).
+        val audioFrame by com.past9.phoneaos.voice.AudioMeter.frame.collectAsStateWithLifecycle()
         val incomingNow by incoming.collectAsStateWithLifecycle()
         LaunchedEffect(incomingNow) {
             val (text, open) = incomingNow
@@ -263,6 +266,7 @@ class MainActivity : ComponentActivity() {
         // Dictation: Google's newest live transcription model when a Gemini key is set, the device recogniser otherwise.
         var dictation by remember { mutableStateOf<com.past9.phoneaos.voice.Dictation?>(null) }
         var dictating by remember { mutableStateOf(false) }
+        var micLevel by remember { mutableStateOf(0f) }
         DisposableEffect(Unit) { onDispose { dictation?.cancel() } }
         fun legacyMic() { runCatching { voice.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)) } }
         fun online(): Boolean = runCatching {
@@ -276,7 +280,8 @@ class MainActivity : ComponentActivity() {
             fun join(t: String) = if (t.isBlank()) base else if (base.isBlank()) t else base.trimEnd() + " " + t
             var heard = false
             val vocab = listOf(settings.agentName, settings.userName).filter { it.isNotBlank() && it != "Your agent" }
-            val d = com.past9.phoneaos.voice.Dictation(key, vocab, settings.recognitionLanguages, onText = { t -> runOnUiThread { heard = heard || t.isNotBlank(); draft = join(t) } }, onEnd = { err ->
+            val d = com.past9.phoneaos.voice.Dictation(key, vocab, settings.recognitionLanguages, onText = { t -> runOnUiThread { heard = heard || t.isNotBlank(); draft = join(t) } },
+                onLevel = { l -> runOnUiThread { micLevel = l } }, onEnd = { err ->
                 runOnUiThread { dictating = false; dictation = null; if (err != null && !heard) legacyMic() }
             })
             dictation = d; dictating = true; d.start()
@@ -394,11 +399,34 @@ class MainActivity : ComponentActivity() {
                             onAnswer = { id, o -> g.runtime.answer(id, o) },
                             onReport = { path -> nav.navigate("report?path=" + Uri.encode(path)) },
                             onMenu = { nav.popBackStack() }, onBrowser = { nav.navigate("browser") }, onProfile = { nav.navigate("profile") },
-                            onMic = { toggleMic() },
+                            onMic = { toggleMic() }, onOrb = { nav.navigate("orb") },
                         ), openCount = tasks.count { it.status != "done" }, attachments = attachments, modelLabel = modelLabel, docs = docs.keys.toList(),
                         morning = if (!morningNow) null else (brief?.takeIf { it.ideas.isNotEmpty() }?.let { b ->
                             com.past9.phoneaos.ui.screens.MorningUi(b.greeting, b.line, b.body, b.ideas.map { it.icon to it.text }, preparingBrief, { com.past9.phoneaos.triggers.Overnight.dismissMorning(this@MainActivity) })
                         } ?: com.past9.phoneaos.ui.screens.MorningUi(preparing = preparingBrief, onBackToChat = { com.past9.phoneaos.triggers.Overnight.dismissMorning(this@MainActivity) })))
+                }
+                composable("orb") {
+                    // The orb reads the same real signals the rest of the app does: the
+                    // microphone while dictating, playback while speaking, the agent's own
+                    // work status otherwise.
+                    val orbState = com.past9.phoneaos.jarvis.orbStateFor(dictating, speakingNow, status.working, status.helpers)
+                    val detail = when {
+                        dictating -> stringResource(com.past9.phoneaos.R.string.orb_detail_listening)
+                        speakingNow -> stringResource(com.past9.phoneaos.R.string.orb_detail_speaking)
+                        status.working -> status.label
+                        else -> stringResource(com.past9.phoneaos.R.string.orb_detail_idle)
+                    }
+                    com.past9.phoneaos.ui.screens.OrbScreen(
+                        state = orbState,
+                        detail = detail,
+                        listening = dictating,
+                        speaking = speakingNow,
+                        level = if (speakingNow) audioFrame.level else micLevel,
+                        low = audioFrame.low, mid = audioFrame.mid, high = audioFrame.high,
+                        onClose = { micLevel = 0f; nav.popBackStack() },
+                        onMic = { toggleMic() },
+                        onStop = if (speakingNow) ({ g.stopSpeaking() }) else null,
+                    )
                 }
                 composable("report?path={path}") { e ->
                     // A button in a report's cards asks the agent, like in the chat.

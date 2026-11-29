@@ -98,8 +98,11 @@ object Tts {
     private var player: MediaPlayer? = null
     fun play(f: File, onDone: () -> Unit = {}) {
         stop()
-        player = MediaPlayer().apply { setDataSource(f.path); setOnCompletionListener { onDone() }; prepare(); start() }
+        player = MediaPlayer().apply { setDataSource(f.path); setOnCompletionListener { AudioMeter.detach(); onDone() }; prepare(); start() }
+        // The orb reads the real playback session; when the phone refuses a visualizer the orb
+        // simply has no audio signal and falls back to its state animation.
+        player?.let { AudioMeter.attach(it) }
     }
-    fun stop() { runCatching { player?.stop(); player?.release() }; player = null }
+    fun stop() { AudioMeter.detach(); runCatching { player?.stop(); player?.release() }; player = null }
     val playing: Boolean get() = runCatching { player?.isPlaying == true }.getOrDefault(false)
 }
