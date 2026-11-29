@@ -71,6 +71,15 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # Robolectric downloads its android-all jars from Maven Central at first use.
+      # On a busy runner that fetch fails with MavenArtifactFetcher IOExceptions and
+      # takes the whole suite down, so keep them between runs.
+      - name: Cache Robolectric jars
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+
       - name: Run unit tests
         run: ./gradlew testDebugUnitTest
 
