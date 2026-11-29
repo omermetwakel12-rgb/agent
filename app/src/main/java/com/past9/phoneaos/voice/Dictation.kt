@@ -42,6 +42,8 @@ class Dictation(
     private val http = OkHttpClient.Builder().readTimeout(0, TimeUnit.MILLISECONDS).pingInterval(20, TimeUnit.SECONDS).build()
     private var ws: WebSocket? = null
     private var rec: AudioRecord? = null
+    // One envelope per recording session, touched only by the capture thread.
+    private var envelope: AudioEnvelope? = null
     private val running = AtomicBoolean(false)
     private val ready = AtomicBoolean(false)
     private val ended = AtomicBoolean(false)
@@ -133,12 +135,15 @@ class Dictation(
             val r = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(min, RATE / 5 * 2))
             if (r.state != AudioRecord.STATE_INITIALIZED) { end("microphone unavailable"); return }
             rec = r; r.startRecording()
+            val shape = AudioEnvelope.forMicrophone().also { envelope = it }
             thread(name = "aos-dictate", isDaemon = true) {
                 val buf = ByteArray(3200) // 100 ms
                 while (running.get() && !finishing) {
                     val n = r.read(buf, 0, buf.size)
                     if (n <= 0) continue
-                    onLevel(levelOf(buf, n))
+                    // The same buffer that goes to the recogniser also drives the orb: one
+                    // recording session, no second listener.
+                    onLevel(shape.push(levelOf(buf, n)))
                     val msg = JSONObject().put("realtimeInput", JSONObject().put("audio",
                         JSONObject().put("data", Base64.encodeToString(buf.copyOf(n), Base64.NO_WRAP)).put("mimeType", "audio/pcm;rate=$RATE")))
                     ws?.send(msg.toString())
@@ -151,6 +156,7 @@ class Dictation(
     fun finish() {
         if (!running.get() || finishing) return
         finishing = true
+        envelope?.reset(); envelope = null
         onLevel(0f)
         runCatching { rec?.stop(); rec?.release() }; rec = null
         runCatching { ws?.send(JSONObject().put("realtimeInput", JSONObject().put("audioStreamEnd", true)).toString()) }
@@ -169,6 +175,10 @@ class Dictation(
 
     private fun close() {
         running.set(false); ready.set(false)
+        // A stream that dies mid-sentence must not leave the orb lit: whatever ended the
+        // session, the microphone is now silent.
+        envelope?.reset(); envelope = null
+        onLevel(0f)
         runCatching { rec?.stop(); rec?.release() }; rec = null
         runCatching { ws?.close(1000, "done") }; ws = null
     }

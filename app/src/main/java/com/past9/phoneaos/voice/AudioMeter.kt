@@ -27,10 +27,13 @@ object AudioMeter {
     val frame: StateFlow<Frame> = _frame
 
     private var visualizer: Visualizer? = null
+    // Touched only by the visualizer's capture thread.
+    private val envelope = AudioEnvelope.forPlayback()
 
     /** Start metering this player. Returns false when unavailable (no permission, no session, old device). */
     fun attach(player: MediaPlayer): Boolean {
         detach()
+        envelope.reset()
         return runCatching {
             val session = player.audioSessionId
             if (session == 0) return false
@@ -40,7 +43,7 @@ object AudioMeter {
             v.setDataCaptureListener(
                 object : Visualizer.OnDataCaptureListener {
                     override fun onWaveFormDataCapture(v: Visualizer, bytes: ByteArray?, rate: Int) {
-                        if (bytes != null) _frame.value = analyse(bytes)
+                        if (bytes != null) _frame.value = shape(analyse(bytes))
                     }
 
                     override fun onFftDataCapture(v: Visualizer, bytes: ByteArray?, rate: Int) = Unit
@@ -56,7 +59,19 @@ object AudioMeter {
     fun detach() {
         runCatching { visualizer?.enabled = false; visualizer?.release() }
         visualizer = null
+        envelope.reset()
         _frame.value = Frame()
+    }
+
+    /**
+     * Smooth the level and keep the bands in proportion, so a pause between sentences eases
+     * the orb down instead of dropping it to zero between words.
+     */
+    private fun shape(raw: Frame): Frame {
+        val level = envelope.push(raw.level)
+        if (raw.level <= 0f) return Frame()
+        val k = level / raw.level
+        return Frame(level, raw.low * k, raw.mid * k, raw.high * k)
     }
 
     /**

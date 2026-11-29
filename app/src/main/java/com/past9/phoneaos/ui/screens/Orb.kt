@@ -57,6 +57,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import com.past9.phoneaos.R
 import com.past9.phoneaos.jarvis.EmotionalOrb
 import com.past9.phoneaos.jarvis.OperationalState
+import com.past9.phoneaos.jarvis.OrbAudio
 import com.past9.phoneaos.jarvis.OrbMood
 import com.past9.phoneaos.jarvis.OrbQuality
 
@@ -79,6 +80,8 @@ fun OrbScreen(
     high: Float = 0f,
     /** The animation state; by default the one this operational state means. */
     mood: OrbMood = OrbMood.of(state),
+    /** Live audio, read in the draw phase so samples never recompose this screen. */
+    audio: OrbAudio? = null,
     onClose: () -> Unit,
     onMic: () -> Unit,
     onStop: (() -> Unit)? = null,
@@ -100,23 +103,24 @@ fun OrbScreen(
     ) {
         // Edge lighting: while JARVIS speaks (or listens) the screen's rim picks up the
         // voice, fading in and out with it. Nothing is drawn when it is silent.
-        val edge by animateFloatAsState(
-            targetValue = when {
-                speaking -> 0.10f + 0.26f * level
-                listening -> 0.06f + 0.18f * level
-                else -> 0f
-            },
-            animationSpec = tween(420),
-            label = "orb-edge",
-        )
+        // Read in the draw phase like the orb itself: the rim follows the voice without
+        // recomposing the screen ten times a second.
+        val edge = remember { FloatArray(1) }
         Box(
             Modifier.fillMaxSize().drawBehind {
-                if (edge > 0.002f) {
+                val live = audio?.level ?: level
+                val target = when {
+                    speaking -> 0.10f + 0.26f * live
+                    listening -> 0.06f + 0.18f * live
+                    else -> 0f
+                }
+                edge[0] += (target - edge[0]) * 0.10f
+                if (edge[0] > 0.002f) {
                     drawRect(
                         Brush.radialGradient(
                             0f to Color.Transparent,
                             0.58f to Color.Transparent,
-                            1f to tint.copy(alpha = edge),
+                            1f to tint.copy(alpha = edge[0]),
                             center = Offset(size.width / 2f, size.height * 0.46f),
                             radius = maxOf(size.width, size.height) * 0.78f,
                         ),
@@ -137,7 +141,10 @@ fun OrbScreen(
                     onMic = onMic,
                     onLongPress = onClose,
                 ) {
-                    EmotionalOrb(state = state, amplitude = level, size = orbSide, low = low, mid = mid, high = high, quality = quality, mood = mood)
+                    EmotionalOrb(
+                        state = state, amplitude = level, size = orbSide, low = low, mid = mid, high = high,
+                        quality = quality, mood = mood, audio = audio,
+                    )
                 }
                 Spacer(Modifier.height(44.dp))
                 Text(

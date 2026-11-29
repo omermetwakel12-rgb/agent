@@ -220,8 +220,7 @@ class MainActivity : ComponentActivity() {
         val preparingBrief by com.past9.phoneaos.triggers.Overnight.working.collectAsStateWithLifecycle()
         LaunchedEffect(morningNow) { if (morningNow && route != "chat") nav.navigate("chat") { launchSingleTop = true } }
         val speakingNow by g.speaking.collectAsStateWithLifecycle()
-        // Real playback analysis of the voice JARVIS is producing (silent when nothing plays).
-        val audioFrame by com.past9.phoneaos.voice.AudioMeter.frame.collectAsStateWithLifecycle()
+
         val incomingNow by incoming.collectAsStateWithLifecycle()
         LaunchedEffect(incomingNow) {
             val (text, open) = incomingNow
@@ -266,7 +265,9 @@ class MainActivity : ComponentActivity() {
         // Dictation: Google's newest live transcription model when a Gemini key is set, the device recogniser otherwise.
         var dictation by remember { mutableStateOf<com.past9.phoneaos.voice.Dictation?>(null) }
         var dictating by remember { mutableStateOf(false) }
-        var micLevel by remember { mutableStateOf(0f) }
+        // One holder for both sources: written by the capture thread, read in the orb's
+        // draw phase. Neither a recomposition nor a flow collection sits in the audio path.
+        val orbAudio = remember { com.past9.phoneaos.jarvis.OrbAudio() }
         DisposableEffect(Unit) { onDispose { dictation?.cancel() } }
         fun legacyMic() { runCatching { voice.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)) } }
         fun online(): Boolean = runCatching {
@@ -281,7 +282,7 @@ class MainActivity : ComponentActivity() {
             var heard = false
             val vocab = listOf(settings.agentName, settings.userName).filter { it.isNotBlank() && it != "Your agent" }
             val d = com.past9.phoneaos.voice.Dictation(key, vocab, settings.recognitionLanguages, onText = { t -> runOnUiThread { heard = heard || t.isNotBlank(); draft = join(t) } },
-                onLevel = { l -> runOnUiThread { micLevel = l } }, onEnd = { err ->
+                onLevel = { l -> orbAudio.push(l) }, onEnd = { err ->
                 runOnUiThread { dictating = false; dictation = null; if (err != null && !heard) legacyMic() }
             })
             dictation = d; dictating = true; d.start()
@@ -416,14 +417,19 @@ class MainActivity : ComponentActivity() {
                         status.working -> status.label
                         else -> stringResource(com.past9.phoneaos.R.string.orb_detail_idle)
                     }
+                    // Collected only while this screen is on screen; leaving it cancels the
+                    // collection and the orb stops reading playback.
+                    LaunchedEffect(Unit) {
+                        com.past9.phoneaos.voice.AudioMeter.frame.collect { f -> orbAudio.push(f.level, f.low, f.mid, f.high) }
+                    }
                     com.past9.phoneaos.ui.screens.OrbScreen(
                         state = orbState,
                         detail = detail,
                         listening = dictating,
                         speaking = speakingNow,
-                        level = if (speakingNow) audioFrame.level else micLevel,
-                        low = audioFrame.low, mid = audioFrame.mid, high = audioFrame.high,
-                        onClose = { micLevel = 0f; nav.popBackStack() },
+                        level = 0f,
+                        audio = orbAudio,
+                        onClose = { orbAudio.silence(); nav.popBackStack() },
                         onMic = { toggleMic() },
                         onStop = if (speakingNow) ({ g.stopSpeaking() }) else null,
                     )

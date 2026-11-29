@@ -7,11 +7,11 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -135,6 +135,11 @@ fun EmotionalOrb(
     quality: OrbQuality = OrbQuality.BALANCED,
     /** The animation state; by default the one this operational state means. */
     mood: OrbMood = OrbMood.of(state),
+    /**
+     * Live audio. When given, its level and bands are read inside the draw phase, so a
+     * 10 Hz microphone or playback sample never recomposes this screen.
+     */
+    audio: OrbAudio? = null,
 ) {
     val style = state.orb
     val field = remember(quality) { motes(quality.motes) }
@@ -147,10 +152,8 @@ fun EmotionalOrb(
         label = "loop",
     )
 
-    // Kept as State and read in the draw phase: an animating orb then costs a redraw
-    // rather than a recomposition on every frame. Mood values glide over ~600 ms, which is
-    // what makes a state change feel like the orb leaning rather than switching.
-    val level = animateFloatAsState(amplitude.coerceIn(0f, 1f), spring(dampingRatio = 0.5f, stiffness = 180f), label = "level")
+    // Mood values glide over ~600 ms, which is what makes a state change feel like the orb
+    // leaning rather than switching. They are read in the draw phase too.
     val energy = animateFloatAsState(mood.energy, tween(600), label = "energy")
     val breath = animateFloatAsState(mood.breath, tween(600), label = "breath")
     val circulation = animateFloatAsState(mood.circulation, tween(700), label = "circulation")
@@ -158,9 +161,15 @@ fun EmotionalOrb(
     val shimmer = animateFloatAsState(mood.shimmer, tween(600), label = "shimmer")
     val moteAlpha = animateFloatAsState(mood.motes, tween(600), label = "motes")
     val tintState = animateColorAsState(Color(style.hue), tween(900), label = "tint")
-    val lowBand = animateFloatAsState(low.coerceIn(0f, 1f), tween(140), label = "low")
-    val midBand = animateFloatAsState(mid.coerceIn(0f, 1f), tween(140), label = "mid")
-    val highBand = animateFloatAsState(high.coerceIn(0f, 1f), tween(140), label = "high")
+
+    // Static callers (tests, previews) feed the same holder the live path uses.
+    val fallback = remember { OrbAudio() }
+    SideEffect { if (audio == null) fallback.push(amplitude, low, mid, high) }
+    val source = audio ?: fallback
+    // Frame-rate smoothing between 10 Hz samples: the envelope has already shaped the
+    // signal, this only keeps the motion continuous. A plain array, not state: mutating it
+    // during draw must not schedule another frame.
+    val smooth = remember { FloatArray(4) }
 
     Spacer(
         modifier.size(size).drawWithCache {
@@ -201,8 +210,10 @@ fun EmotionalOrb(
                 center = Offset.Zero,
             )
             onDrawBehind {
+                // Deferred reads: a new audio sample invalidates this draw, not the composition.
+                smoothAudio(smooth, source)
                 drawOrb(
-                    t = loop.value, level = level.value, low = lowBand.value, mid = midBand.value, high = highBand.value,
+                    t = loop.value, level = smooth[0], low = smooth[1], mid = smooth[2], high = smooth[3],
                     energy = energy.value, breath = breath.value, circulation = circulation.value,
                     rippleRate = rippleRate.value, shimmer = shimmer.value, moteAlpha = moteAlpha.value,
                     maxRings = quality.rings, field = field, tint = tint, warm = warm, cool = cool,
@@ -246,7 +257,9 @@ private fun DrawScope.drawOrb(
     val pulse = OrbPhysics.breathing(breath, slow) + 0.035f * sway * (0.4f + energy) + 0.05f * level + 0.04f * low
     val core = size.minDimension * OrbPhysics.coreFraction(energy, level, pulse)
     val center = Offset(size.width / 2f, size.height / 2f)
-    val bright = OrbPhysics.brightness(shimmer, flicker)
+    // Voice intensity drives brightness as well as size: loud speech lights the orb,
+    // a pause lets it settle back to the state's baseline.
+    val bright = OrbPhysics.brightness(shimmer, flicker) * (1f + 0.22f * level)
 
     // 1. Atmosphere: the state's reach into the room.
     translate(center.x, center.y) {
@@ -320,6 +333,20 @@ private fun DrawScope.drawOrb(
         )
     }
 }
+
+/**
+ * Move the drawn values toward the latest sample. Rising is quicker than falling, so a
+ * syllable reads at once and the tail of a word fades — the same shape the audio envelope
+ * applies, one level up, at frame rate.
+ */
+private fun smoothAudio(into: FloatArray, audio: OrbAudio) {
+    into[0] = approach(into[0], audio.level, if (audio.level > into[0]) 0.45f else 0.16f)
+    into[1] = approach(into[1], audio.low, 0.35f)
+    into[2] = approach(into[2], audio.mid, 0.35f)
+    into[3] = approach(into[3], audio.high, 0.35f)
+}
+
+private fun approach(from: Float, to: Float, rate: Float): Float = from + (to - from) * rate
 
 /** Brighter, for highlights. */
 private fun Color.lift(amount: Float) = Color(
