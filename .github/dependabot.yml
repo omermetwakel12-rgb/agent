@@ -1,0 +1,89 @@
+# Dependabot version updates.
+#
+# Weekly, grouped, and deliberately conservative: minor and patch bumps arrive as one PR
+# per ecosystem, majors never arrive on their own (they need a human to decide), and each
+# ecosystem can hold at most three open PRs so the queue cannot flood the repository.
+#
+# Every PR this opens runs the normal CI workflow, and .github/workflows/dependabot-auto-merge.yml
+# merges one only when every check on it finished green. Nothing here bypasses a check.
+version: 2
+
+updates:
+  # Android app: build.gradle.kts, app/build.gradle.kts and gradle/libs.versions.toml.
+  # The Gradle wrapper lives here too, which is why majors are excluded rather than
+  # grouped: a wrapper or AGP major is a migration, not a patch.
+  - package-ecosystem: "gradle"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "UTC"
+    open-pull-requests-limit: 3
+    groups:
+      gradle-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  # The service host (Render/Railway) installs from the root requirements.txt.
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "UTC"
+    open-pull-requests-limit: 3
+    groups:
+      pip-service-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  # The jarvis package itself: pyproject.toml server/dev/voice extras.
+  - package-ecosystem: "pip"
+    directory: "/backend"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "UTC"
+    open-pull-requests-limit: 3
+    groups:
+      pip-backend-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  # actions/checkout, setup-java and friends across .github/workflows.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "UTC"
+    open-pull-requests-limit: 3
+    groups:
+      actions-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+# Not configured, on purpose:
+#   - npm (/cloudflare_worker): package.json declares no dependencies and there is no
+#     lockfile, so Dependabot would have nothing to update. Add the entry the day the
+#     worker gains a dependency.
+#   - docker (/): the Dockerfile pins python:3.13-slim, but no CI job builds the image,
+#     so a base-image bump would merge without ever being built. Add it once CI builds
+#     the Dockerfile.
+#   - Security updates are a repository setting, not a file. See the report.
