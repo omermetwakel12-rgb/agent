@@ -34,3 +34,8 @@ backend/workspace/
 
 # Python packaging
 *.egg-info/
+
+# Signing material never goes in the tree.
+signing.properties
+*.jks
+*.keystore

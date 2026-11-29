@@ -77,6 +77,58 @@ jobs:
       - name: Build debug APK
         run: ./gradlew assembleDebug
 
+      # Release signing: the key lives in repository secrets
+      # (JARVIS_KEYSTORE_BASE64 / _PASSWORD / KEY_ALIAS / KEY_PASSWORD), never
+      # in the tree. A fork, or a repo that never set them, builds only the
+      # debug APK and the release job says so.
+      - name: Write the release keystore
+        id: keystore
+        env:
+          KS_B64: ${{ secrets.JARVIS_KEYSTORE_BASE64 }}
+          KS_STORE_PASS: ${{ secrets.JARVIS_KEYSTORE_PASSWORD }}
+          KS_KEY_ALIAS: ${{ secrets.JARVIS_KEY_ALIAS }}
+          KS_KEY_PASS: ${{ secrets.JARVIS_KEY_PASSWORD }}
+        run: |
+          set -eu
+          if [ -z "${KS_B64:-}" ]; then
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::JARVIS_KEYSTORE_BASE64 is not set; skipping the release build."
+            exit 0
+          fi
+          D="$HOME/phone-aos/keys"; mkdir -p "$D"; chmod 700 "$D"
+          printf '%s' "$KS_B64" | base64 -d > "$D/jarvis-release.jks"
+          {
+            echo "storeFile=$D/jarvis-release.jks"
+            echo "storePassword=$KS_STORE_PASS"
+            echo "keyAlias=$KS_KEY_ALIAS"
+            echo "keyPassword=$KS_KEY_PASS"
+          } > "$D/signing.properties"
+          chmod 600 "$D/jarvis-release.jks" "$D/signing.properties"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Build signed release APK
+        if: steps.keystore.outputs.signed == 'true'
+        run: ./gradlew assembleRelease
+
+      - name: Verify the release signature
+        if: steps.keystore.outputs.signed == 'true'
+        run: |
+          set -eu
+          APK=app/build/outputs/apk/release/app-release.apk
+          test -f "$APK"
+          APKSIGNER=$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}" -name apksigner -type f | sort | tail -1)
+          "$APKSIGNER" verify --print-certs "$APK"
+          "$APKSIGNER" verify --print-certs "$APK" | grep -q "CN=JARVIS"
+          sha256sum "$APK"
+
+      - name: Upload signed APK
+        if: steps.keystore.outputs.signed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Agent-release-APK
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
@@ -173,10 +225,30 @@ jobs:
         with:
           fetch-depth: 0
 
+      # The signed APK when the signing secrets exist, the debug one otherwise.
       - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: Agent-release-APK
+          path: dist
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
         with:
           name: Agent-debug-APK
-          path: dist
+          path: dist-debug
+      - name: Pick the APK to publish
+        run: |
+          set -eu
+          mkdir -p dist
+          if [ -f dist/app-release.apk ]; then
+            cp dist/app-release.apk "dist/Agent-${GITHUB_REF_NAME}-signed.apk"
+            echo "publishing the signed release APK"
+          elif [ -f dist-debug/app-debug.apk ]; then
+            cp dist-debug/app-debug.apk "dist/Agent-${GITHUB_REF_NAME}-debug.apk"
+            echo "::warning::No signing secrets on this run; publishing the debug-signed APK."
+          else
+            echo "::error::No APK artifact was produced"; exit 1
+          fi
 
       - name: Package source
         run: |
@@ -186,6 +258,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            dist/app-debug.apk
+            dist/Agent-*.apk
             dist/jarvis-*-source.tar.gz
           generate_release_notes: true
