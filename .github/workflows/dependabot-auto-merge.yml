@@ -23,8 +23,10 @@ on:
     types: [completed]
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: write # merge and delete the merged branch
+  pull-requests: write # merge the pull request
+  checks: read # statusCheckRollup reads check runs
+  statuses: read # ...and older commit statuses
 
 concurrency:
   group: dependabot-automerge-${{ github.event.workflow_run.head_branch }}
